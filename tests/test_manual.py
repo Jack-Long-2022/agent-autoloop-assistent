@@ -1,4 +1,5 @@
 # 手册提取：对真 CLI 源码跑，断言主要命令齐、emit 的 flags、常量引用可解析。
+import os
 import unittest
 
 from assistant.env import cli_main
@@ -8,7 +9,11 @@ from assistant.manual import extract_manual
 class Manual(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(cli_main(), encoding="utf-8") as f:
+        # 手册从本机引擎源码提取；CI 等未安装 agent-autoloop 的环境直接跳过。
+        path = cli_main()
+        if not os.path.exists(path):
+            raise unittest.SkipTest(f"未安装 agent-autoloop，跳过手册提取测试：{path}")
+        with open(path, encoding="utf-8") as f:
             cls.commands = extract_manual(f.read())
 
     def test_main_commands_present(self):
