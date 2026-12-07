@@ -1,0 +1,19 @@
+name: issue trigger
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  mark-auto-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add auto-dev label
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label auto-dev
