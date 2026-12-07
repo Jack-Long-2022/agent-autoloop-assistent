@@ -1,0 +1,100 @@
+# 命令台：白名单运行器（只跑 agent-autoloop 开头）+ 可搜索的命令手册（从 CLI 源码自动提取）。
+from PySide6.QtCore import QProcess
+from PySide6.QtGui import QTextCursor
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QPlainTextEdit, QVBoxLayout, QWidget)
+
+from .. import cli
+from ..manual import manual
+
+DARK = ("background-color:#1e1e1e; color:#d4d4d4; border:1px solid #444;"
+        "font-family: Consolas, 'Courier New', monospace;")
+
+
+class Desk(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.process = None
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("试命令（输入 agent-autoloop 命令，回车跑，输出原样显示；交互式的去真终端）"))
+        self.input = QLineEdit()
+        self.input.setPlaceholderText("agent-autoloop status")
+        self.input.setStyleSheet("font-family: Consolas, 'Courier New', monospace;")
+        self.input.returnPressed.connect(self.run)
+        layout.addWidget(self.input)
+        self.output = QPlainTextEdit()
+        self.output.setReadOnly(True)
+        self.output.setStyleSheet(DARK)
+        layout.addWidget(self.output, 1)
+
+        layout.addWidget(QLabel("命令手册（从 CLI 源码自动提取，升级后自动更新；双击一条把用法首行填进输入框）"))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("搜索命令或用法…")
+        self.search.textChanged.connect(self.draw_manual)
+        layout.addWidget(self.search)
+        bottom = QHBoxLayout()
+        self.list = QListWidget()
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        bottom.addWidget(self.list, 3)
+        bottom.addWidget(self.detail, 7)
+        holder = QWidget()
+        holder.setLayout(bottom)
+        layout.addWidget(holder, 1)
+        self.commands = manual()
+        self.list.itemClicked.connect(self.show_usage)
+        self.list.itemDoubleClicked.connect(self.fill_input)
+        self.draw_manual("")
+
+    def draw_manual(self, query):
+        query = query.strip()
+        self.list.clear()
+        for command in self.commands:
+            if query and query not in command["name"] and query not in command["usage"]:
+                continue
+            flags = " ".join(f"--{f}" for f in command["flags"])
+            item = QListWidgetItem(f"{command['name']}   {flags}".rstrip())
+            item.setData(0x0100, command)  # Qt.UserRole
+            self.list.addItem(item)
+
+    def show_usage(self, item):
+        command = item.data(0x0100)
+        self.detail.setPlainText(f"{command['name']}\n\n{command['usage']}")
+
+    def fill_input(self, item):
+        command = item.data(0x0100)
+        first = command["usage"].split("\n")[0]
+        first = first.replace("用法：", "").replace("用法:", "").strip()
+        self.input.setText(first)
+
+    def run(self):
+        line = self.input.text()
+        try:
+            argv = cli.check_command(line)
+        except ValueError as error:
+            self.append(str(error))
+            return
+        if self.process and self.process.state() != QProcess.NotRunning:
+            self.append("上一条还在跑，等它结束。")
+            return
+        self.process = QProcess(self)
+        self.process.setProcessChannelMode(QProcess.MergedChannels)
+        self.process.readyReadStandardOutput.connect(self.on_output)
+        self.process.finished.connect(self.on_finished)
+        self.append(f"$ {line}")
+        full = cli.command_argv(argv)
+        self.process.start(full[0], full[1:])
+
+    def on_output(self):
+        data = self.process.readAllStandardOutput().data().decode("utf-8", "replace")
+        self.append(data)
+
+    def on_finished(self, code, _status):
+        self.append(f"[退出码 {code}]")
+
+    def append(self, text):
+        self.output.moveCursor(QTextCursor.End)
+        self.output.insertPlainText(text if text.endswith("\n") else text + "\n")
+        self.output.ensureCursorVisible()
+

@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 本机凭据与运行数据（密钥实际存在 ~/.agent-autoloop/，这里兜底）
+secrets.env
+*.local.json
+assistant.json
+config.json
+rules.json
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

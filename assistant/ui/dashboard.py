@@ -1,0 +1,198 @@
+# 看板：tiles + 规则表（跑一轮/暂停/恢复）+ 轮次表（停/看时间线）+ 谁在线。数据来自 /v1/state。
+import json
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel,
+                               QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
+                               QVBoxLayout, QWidget)
+
+
+def when(iso):
+    if not iso:
+        return ""
+    text = str(iso).replace("T", " ").split(".")[0].replace("Z", "")
+    return text
+
+
+def money(n):
+    return f"${n:.2f}" if isinstance(n, (int, float)) else "—"
+
+
+class Dashboard(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        layout = QVBoxLayout(self)
+
+        self.tiles = QHBoxLayout()
+        layout.addLayout(self.tiles)
+
+        layout.addWidget(QLabel("规则"))
+        self.rules_table = QTableWidget(0, 8)
+        self.rules_table.setHorizontalHeaderLabels(["规则", "Agent", "接什么", "排队", "在跑", "今天做完", "花费", "操作"])
+        self.rules_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.rules_table.horizontalHeader().setStretchLastSection(True)
+        self.rules_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.rules_table.verticalHeader().setVisible(False)
+        layout.addWidget(self.rules_table)
+
+        layout.addWidget(QLabel("最近轮次（点一行看时间线）"))
+        self.runs_table = QTableWidget(0, 6)
+        self.runs_table.setHorizontalHeaderLabels(["#", "规则", "状态", "什么时候", "结果 / 原因", "操作"])
+        self.runs_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.runs_table.horizontalHeader().setStretchLastSection(True)
+        self.runs_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.runs_table.verticalHeader().setVisible(False)
+        self.runs_table.cellClicked.connect(self.on_run_clicked)
+        layout.addWidget(self.runs_table)
+
+        layout.addWidget(QLabel("谁在线"))
+        self.agents_table = QTableWidget(0, 3)
+        self.agents_table.setHorizontalHeaderLabels(["名字", "身份", "今日做完"])
+        self.agents_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.agents_table.horizontalHeader().setStretchLastSection(True)
+        self.agents_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.agents_table.verticalHeader().setVisible(False)
+        layout.addWidget(self.agents_table)
+        layout.addStretch()
+
+    def _tile(self, num, label, big=False):
+        frame = QFrame()
+        frame.setStyleSheet("QFrame { background: #f5f6f8; border-radius: 8px; padding: 10px 16px; }")
+        box = QVBoxLayout(frame)
+        number = QLabel(str(num))
+        number.setStyleSheet(f"font-size: {'26px' if big else '20px'}; font-weight: 600;")
+        caption = QLabel(label)
+        caption.setStyleSheet("color: #666;")
+        box.addWidget(number)
+        box.addWidget(caption)
+        return frame
+
+    def refresh(self, state):
+        while self.tiles.count():
+            item = self.tiles.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        lines = state.get("lines", [])
+        spend = state.get("spending", {}).get("today") or {}
+        run_total = sum(l.get("totals", {}).get("running", 0) for l in lines)
+        queue_total = sum(l.get("totals", {}).get("queued", 0) + l.get("totals", {}).get("retrying", 0)
+                          for l in lines)
+        open_count = len([c for c in state.get("cards", []) if c.get("state") == "open"])
+        pauses = len(state.get("pauses", []))
+        tiles = [
+            (open_count, f"开着等你" + (f"（{pauses} 条规则暂停中）" if pauses else "")),
+            (run_total, "在跑的轮次"),
+            (queue_total, "排队 / 等重试"),
+            (spend.get("rounds", "—"), "今日完成轮次"),
+            (money(spend.get("cost")), f"今日花费（{spend.get('tokens', 0)} tokens）"),
+        ]
+        for num, label in tiles:
+            self.tiles.addWidget(self._tile(num, label))
+        self.tiles.addStretch()
+
+        self.rules_table.setRowCount(len(lines))
+        for row, line in enumerate(lines):
+            totals = line.get("totals", {})
+            takes = (f"定时 {line['every']}" if line.get("every")
+                     else f"{line.get('source', '')} {' '.join(line.get('types', []))}")
+            name = line.get("name", "") + ("（暂停中）" if line.get("paused") else "")
+            for col, text in enumerate([name, line.get("agent", ""), takes,
+                                        str(totals.get("queued", 0) + totals.get("retrying", 0)),
+                                        str(totals.get("running", 0)), str(totals.get("doneToday", 0)),
+                                        money(totals.get("usage", {}).get("cost"))]):
+                self.rules_table.setItem(row, col, QTableWidgetItem(text))
+            self.rules_table.setCellWidget(row, 7, self._rule_ops(line))
+
+        runs = state.get("runs", [])[:20]
+        self.runs_table.setRowCount(len(runs))
+        for row, run in enumerate(runs):
+            state_text = run.get("state", "")
+            if run.get("attempts"):
+                state_text += f" ×{run['attempts']}"
+            if run.get("manual"):
+                state_text += " 手动"
+            result = (run.get("error") or run.get("summary") or "")[:120]
+            for col, text in enumerate([str(run.get("id", "")), run.get("rule", ""), state_text,
+                                        when(run.get("finishedAt") or run.get("createdAt")), result]):
+                self.runs_table.setItem(row, col, QTableWidgetItem(text))
+            live = run.get("state") in ("queued", "claimed", "unknown")
+            stop = QPushButton("停")
+            stop.setEnabled(live)
+            stop.clicked.connect(lambda _=False, run_id=run.get("id"): self.stop_run(run_id))
+            self.runs_table.setCellWidget(row, 5, stop)
+
+        rows = []
+        for agent in state.get("agents", []):
+            note = "到量上限" if agent.get("limited") else ""
+            rows.append((agent.get("name", ""), f"Agent {note}",
+                         str(agent.get("totals", {}).get("doneToday", 0))))
+        for channel in state.get("channels", []):
+            rows.append((channel.get("name", ""), "通道", ""))
+        self.agents_table.setRowCount(len(rows))
+        for row, values in enumerate(rows):
+            for col, text in enumerate(values):
+                self.agents_table.setItem(row, col, QTableWidgetItem(text))
+
+    def _rule_ops(self, line):
+        widget = QWidget()
+        box = QHBoxLayout(widget)
+        box.setContentsMargins(4, 2, 4, 2)
+        name = line.get("name", "")
+        run = QPushButton("跑一轮")
+        run.clicked.connect(lambda _=False, name=name: self.rule_action(name, "run"))
+        box.addWidget(run)
+        pause_or_resume = QPushButton("恢复") if line.get("paused") else QPushButton("暂停")
+        action = "resume" if line.get("paused") else "pause"
+        pause_or_resume.clicked.connect(lambda _=False, name=name, action=action: self.rule_action(name, action))
+        box.addWidget(pause_or_resume)
+        box.addStretch()
+        return widget
+
+    def rule_action(self, name, action):
+        window = self.window
+
+        def do():
+            return window.hub.rule_action(window.config["owner"], name, action, {})
+
+        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
+
+    def stop_run(self, run_id):
+        window = self.window
+
+        def do():
+            return window.hub.stop_run(window.config["owner"], run_id)
+
+        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
+
+    def on_run_clicked(self, row, _col):
+        item = self.runs_table.item(row, 0)
+        if not item:
+            return
+        run_id = item.text()
+        window = self.window
+
+        def do():
+            return window.hub.why(window.config["owner"], run_id)
+
+        window.in_background(do, on_done=lambda facts: self.show_why(run_id, facts))
+
+    def show_why(self, run_id, facts):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"轮次 #{run_id} 的时间线")
+        dialog.resize(720, 480)
+        box = QVBoxLayout(dialog)
+        output = QPlainTextEdit()
+        output.setReadOnly(True)
+        lines = []
+        for fact in facts if isinstance(facts, list) else []:
+            words = json.dumps({k: v for k, v in fact.items() if k not in ("seq", "at", "kind", "version")},
+                               ensure_ascii=False)
+            lines.append(f"{when(fact.get('at'))} · #{fact.get('seq')} · {fact.get('kind')}\n"
+                         f"{words[:240]}{'…' if len(words) > 240 else ''}")
+        output.setPlainText("\n\n".join(lines) or "（没有事实）")
+        box.addWidget(output)
+        close = QPushButton("关")
+        close.clicked.connect(dialog.accept)
+        box.addWidget(close)
+        dialog.exec()
