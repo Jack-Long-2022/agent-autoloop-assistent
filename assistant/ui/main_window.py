@@ -5,7 +5,7 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QLabel, QMainWindow, QStatusBar, QTabWidget
 
 from .. import api, env
-from . import dashboard, desk, idea, inbox, keys, rules, setup
+from . import dashboard, desk, idea, inbox, keys, rule_config, rules, setup
 from .threads import ChannelWorker, StreamWorker
 
 
@@ -33,12 +33,13 @@ class MainWindow(QMainWindow):
         self.inbox = inbox.Inbox(self)
         self.idea = idea.Idea(self)
         self.rules = rules.Rules(self)
+        self.rule_config = rule_config.RuleConfigPage(self)
         self.keys = keys.Keys(self)
         self.desk = desk.Desk(self)
         self.setup = setup.Setup(self)
         for view, label in [(self.dashboard, "看板"), (self.inbox, "收件箱"), (self.idea, "想法"),
-                            (self.rules, "规则"), (self.keys, "密钥"), (self.desk, "命令台"),
-                            (self.setup, "设置")]:
+                            (self.rules, "规则"), (self.rule_config, "规则调试"),
+                            (self.keys, "密钥"), (self.desk, "命令台"), (self.setup, "设置")]:
             self.tabs.addTab(view, label)
         self.setCentralWidget(self.tabs)
 
