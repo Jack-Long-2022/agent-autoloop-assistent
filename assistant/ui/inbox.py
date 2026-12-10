@@ -1,7 +1,8 @@
 # 收件箱：通道线程推来的开卡等你拍板（选项 / 自己的话 / 结案）；答完的进「最近处理」。
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QPlainTextEdit, QPushButton, QScrollArea, QTableWidget,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QInputDialog, QLabel,
+                               QPlainTextEdit, QScrollArea,
                                QTableWidgetItem, QVBoxLayout, QWidget)
+from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton, TableWidget
 
 from .dashboard import when
 
@@ -11,11 +12,11 @@ class CardFrame(QFrame):
         super().__init__()
         self.window = window
         self.card = card
-        self.setStyleSheet("QFrame { border: 1px solid #ddd; border-radius: 8px; }")
+        self.setProperty("role", "card")
         box = QVBoxLayout(self)
 
         head = QLabel(f"<b>{card.get('title', '')}</b>"
-                      f" <span style='color:#888'>来源：{card.get('rule') or ''} · {when(card.get('createdAt'))}</span>")
+                      f" 来源：{card.get('rule') or ''} · {when(card.get('createdAt'))}")
         head.setWordWrap(True)
         box.addWidget(head)
         text = QLabel(card.get("text", ""))
@@ -23,7 +24,7 @@ class CardFrame(QFrame):
         box.addWidget(text)
         if card.get("result"):
             result = QLabel(f"已处理：{card['result']}")
-            result.setStyleSheet("color:#888;")
+            result.setProperty("role", "secondary")
             result.setWordWrap(True)
             box.addWidget(result)
 
@@ -31,23 +32,23 @@ class CardFrame(QFrame):
         if options:
             row = QHBoxLayout()
             for index, option in enumerate(options):
-                button = QPushButton(f"{option}（推荐）" if index == card.get("recommend") else option)
+                button = PushButton(f"{option}（推荐）" if index == card.get("recommend") else option)
                 button.clicked.connect(lambda _=False, i=index: self.answer(choice=i))
                 row.addWidget(button)
             row.addStretch()
             box.addLayout(row)
             free = QHBoxLayout()
-            self.free_input = QLineEdit()
+            self.free_input = LineEdit()
             self.free_input.setPlaceholderText("或者写你自己的话")
             self.free_input.returnPressed.connect(lambda: self.answer(text=self.free_input.text().strip()))
-            send = QPushButton("发送")
+            send = PrimaryPushButton(FluentIcon.SEND, "发送")
             send.clicked.connect(lambda: self.answer(text=self.free_input.text().strip()))
             free.addWidget(self.free_input, 1)
             free.addWidget(send)
             box.addLayout(free)
 
         close_row = QHBoxLayout()
-        resolve = QPushButton("结案")
+        resolve = PushButton(FluentIcon.ACCEPT, "结案")
         resolve.clicked.connect(self.resolve)
         close_row.addWidget(resolve)
         close_row.addStretch()
@@ -65,7 +66,7 @@ class CardFrame(QFrame):
 
         def done(_):
             self.setDisabled(True)
-            self.setStyleSheet("QFrame { border: 1px solid #ccc; border-radius: 8px; background:#f7f7f7; }")
+            self.setProperty("role", "card-answered")
             self.window.flash(f"已答卡片 #{card_id}")
             window.in_background(window.refresh_state)
             self.deleteLater()
@@ -105,9 +106,10 @@ class Inbox(QWidget):
         self.scroll.setWidget(self.cards_host)
         layout.addWidget(self.scroll, 3)
         layout.addWidget(QLabel("最近处理"))
-        self.recent = QTableWidget(0, 3)
+        self.recent = TableWidget()
+        self.recent.setColumnCount(3)
         self.recent.setHorizontalHeaderLabels(["标题", "状态", "时间"])
-        self.recent.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.recent.setEditTriggers(TableWidget.NoEditTriggers)
         self.recent.verticalHeader().setVisible(False)
         layout.addWidget(self.recent, 2)
 

@@ -3,8 +3,13 @@ import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel,
-                               QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
+                               QPlainTextEdit, QTableWidgetItem,
                                QVBoxLayout, QWidget)
+from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton, TableWidget
+
+from .collapsible import Collapsible
+from .log_panel import LogPanel
+from .rule_forms import PauseDialog
 
 
 def when(iso):
@@ -18,6 +23,14 @@ def money(n):
     return f"${n:.2f}" if isinstance(n, (int, float)) else "—"
 
 
+def status_role(state):
+    if state in ("done", "success", "ok"):
+        return "ok"
+    if state in ("error", "failed", "fail"):
+        return "bad"
+    return "idle"
+
+
 class Dashboard(QWidget):
     def __init__(self, window):
         super().__init__()
@@ -27,43 +40,61 @@ class Dashboard(QWidget):
         self.tiles = QHBoxLayout()
         layout.addLayout(self.tiles)
 
-        layout.addWidget(QLabel("规则"))
-        self.rules_table = QTableWidget(0, 8)
+        self.sections = []
+
+        def make_section(title):
+            section = Collapsible(title)
+            section.toggled.connect(self._rebalance)
+            layout.addWidget(section)
+            self.sections.append(section)
+            return section
+
+        self.rules_section = make_section("规则")
+        self.rules_table = TableWidget()
+        self.rules_table.setColumnCount(8)
         self.rules_table.setHorizontalHeaderLabels(["规则", "Agent", "接什么", "排队", "在跑", "今天做完", "花费", "操作"])
         self.rules_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.rules_table.horizontalHeader().setStretchLastSection(True)
-        self.rules_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.rules_table.setEditTriggers(TableWidget.NoEditTriggers)
         self.rules_table.verticalHeader().setVisible(False)
-        layout.addWidget(self.rules_table)
+        self.rules_section.content_layout().addWidget(self.rules_table)
 
-        layout.addWidget(QLabel("最近轮次（点一行看时间线）"))
-        self.runs_table = QTableWidget(0, 6)
+        self.runs_section = make_section("最近轮次（点一行看时间线）")
+        self.runs_table = TableWidget()
+        self.runs_table.setColumnCount(6)
         self.runs_table.setHorizontalHeaderLabels(["#", "规则", "状态", "什么时候", "结果 / 原因", "操作"])
         self.runs_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.runs_table.horizontalHeader().setStretchLastSection(True)
-        self.runs_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.runs_table.setEditTriggers(TableWidget.NoEditTriggers)
         self.runs_table.verticalHeader().setVisible(False)
         self.runs_table.cellClicked.connect(self.on_run_clicked)
-        layout.addWidget(self.runs_table)
+        self.runs_section.content_layout().addWidget(self.runs_table)
 
-        layout.addWidget(QLabel("谁在线"))
-        self.agents_table = QTableWidget(0, 3)
+        self.agents_section = make_section("谁在线")
+        self.agents_table = TableWidget()
+        self.agents_table.setColumnCount(3)
         self.agents_table.setHorizontalHeaderLabels(["名字", "身份", "今日做完"])
         self.agents_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.agents_table.horizontalHeader().setStretchLastSection(True)
-        self.agents_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.agents_table.setEditTriggers(TableWidget.NoEditTriggers)
         self.agents_table.verticalHeader().setVisible(False)
-        layout.addWidget(self.agents_table)
-        layout.addStretch()
+        self.agents_section.content_layout().addWidget(self.agents_table)
+        self._rebalance()
 
-    def _tile(self, num, label, big=False):
+    def _rebalance(self):
+        layout = self.layout()
+        for section in self.sections:
+            layout.setStretch(layout.indexOf(section), 1 if section.is_expanded() else 0)
+
+    def _tile(self, num, label, big=False, tone="metric"):
         frame = QFrame()
-        frame.setStyleSheet("QFrame { background: #f5f6f8; border-radius: 8px; padding: 10px 16px; }")
+        frame.setProperty("role", "tile")
         box = QVBoxLayout(frame)
         number = QLabel(str(num))
-        number.setStyleSheet(f"font-size: {'26px' if big else '20px'}; font-weight: 600;")
+        role = "big" if big else "number"
+        number.setProperty("role", role if tone == "metric" else f"{role}-{tone}")
         caption = QLabel(label)
-        caption.setStyleSheet("color: #666;")
+        caption.setProperty("role", "secondary")
         box.addWidget(number)
         box.addWidget(caption)
         return frame
@@ -81,14 +112,14 @@ class Dashboard(QWidget):
         open_count = len([c for c in state.get("cards", []) if c.get("state") == "open"])
         pauses = len(state.get("pauses", []))
         tiles = [
-            (open_count, f"开着等你" + (f"（{pauses} 条规则暂停中）" if pauses else "")),
-            (run_total, "在跑的轮次"),
-            (queue_total, "排队 / 等重试"),
-            (spend.get("rounds", "—"), "今日完成轮次"),
-            (money(spend.get("cost")), f"今日花费（{spend.get('tokens', 0)} tokens）"),
+            (open_count, f"开着等你" + (f"（{pauses} 条规则暂停中）" if pauses else ""), "metric"),
+            (run_total, "在跑的轮次", "metric"),
+            (queue_total, "排队 / 等重试", "warn"),
+            (spend.get("rounds", "—"), "今日完成轮次", "success"),
+            (money(spend.get("cost")), f"今日花费（{spend.get('tokens', 0)} tokens）", "metric"),
         ]
-        for num, label in tiles:
-            self.tiles.addWidget(self._tile(num, label))
+        for num, label, tone in tiles:
+            self.tiles.addWidget(self._tile(num, label, tone=tone))
         self.tiles.addStretch()
 
         self.rules_table.setRowCount(len(lines))
@@ -115,12 +146,26 @@ class Dashboard(QWidget):
             result = (run.get("error") or run.get("summary") or "")[:120]
             for col, text in enumerate([str(run.get("id", "")), run.get("rule", ""), state_text,
                                         when(run.get("finishedAt") or run.get("createdAt")), result]):
-                self.runs_table.setItem(row, col, QTableWidgetItem(text))
+                if col == 2:
+                    badge = QLabel(text)
+                    badge.setProperty("role", status_role(run.get("state")))
+                    self.runs_table.setCellWidget(row, col, badge)
+                else:
+                    self.runs_table.setItem(row, col, QTableWidgetItem(text))
             live = run.get("state") in ("queued", "claimed", "unknown")
-            stop = QPushButton("停")
+            stop = PushButton("停")
             stop.setEnabled(live)
             stop.clicked.connect(lambda _=False, run_id=run.get("id"): self.stop_run(run_id))
-            self.runs_table.setCellWidget(row, 5, stop)
+            view = PushButton("看规则")
+            view.clicked.connect(lambda _=False, name=run.get("rule", ""):
+                                 self.goto_rule(name))
+            cell = QWidget()
+            cell_box = QHBoxLayout(cell)
+            cell_box.setContentsMargins(2, 1, 2, 1)
+            cell_box.addWidget(stop)
+            cell_box.addWidget(view)
+            cell_box.addStretch()
+            self.runs_table.setCellWidget(row, 5, cell)
 
         rows = []
         for agent in state.get("agents", []):
@@ -139,15 +184,36 @@ class Dashboard(QWidget):
         box = QHBoxLayout(widget)
         box.setContentsMargins(4, 2, 4, 2)
         name = line.get("name", "")
-        run = QPushButton("跑一轮")
+        run = PrimaryPushButton(FluentIcon.PLAY, "跑一轮")
         run.clicked.connect(lambda _=False, name=name: self.rule_action(name, "run"))
         box.addWidget(run)
-        pause_or_resume = QPushButton("恢复") if line.get("paused") else QPushButton("暂停")
-        action = "resume" if line.get("paused") else "pause"
-        pause_or_resume.clicked.connect(lambda _=False, name=name, action=action: self.rule_action(name, action))
-        box.addWidget(pause_or_resume)
+        pause_or_resume = PushButton(FluentIcon.PLAY, "恢复") if line.get("paused") else PushButton(FluentIcon.PAUSE, "暂停")
+        if line.get("paused"):
+            pause_or_resume.clicked.connect(lambda _=False, name=name: self.rule_action(name, "resume"))
+        else:
+            pause_or_resume.clicked.connect(lambda _=False, name=name: self.pause_with_reason(name))
+        view = PushButton("看规则")
+        view.clicked.connect(lambda _=False, name=name: self.goto_rule(name))
+        box.addWidget(view)
         box.addStretch()
         return widget
+
+    def goto_rule(self, name):
+        if name and hasattr(self.window, "focus_rule"):
+            self.window.focus_rule(name)
+
+    def pause_with_reason(self, name):
+        """暂停时填原因和自动恢复时间（引擎支持 reason / until）。"""
+        dialog = PauseDialog(self, name)
+        if not dialog.exec():
+            return
+        payload = dialog.payload()
+        window = self.window
+
+        def do():
+            return window.hub.rule_action(window.config["owner"], name, "pause", payload)
+
+        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
 
     def rule_action(self, name, action):
         window = self.window
@@ -182,17 +248,25 @@ class Dashboard(QWidget):
         dialog.setWindowTitle(f"轮次 #{run_id} 的时间线")
         dialog.resize(720, 480)
         box = QVBoxLayout(dialog)
-        output = QPlainTextEdit()
-        output.setReadOnly(True)
         lines = []
         for fact in facts if isinstance(facts, list) else []:
             words = json.dumps({k: v for k, v in fact.items() if k not in ("seq", "at", "kind", "version")},
                                ensure_ascii=False)
             lines.append(f"{when(fact.get('at'))} · #{fact.get('seq')} · {fact.get('kind')}\n"
                          f"{words[:240]}{'…' if len(words) > 240 else ''}")
-        output.setPlainText("\n\n".join(lines) or "（没有事实）")
-        box.addWidget(output)
-        close = QPushButton("关")
+        log = LogPanel()
+        log.set_text("\n\n".join(lines) or "（没有事实）")
+        box.addWidget(log)
+        actions = QHBoxLayout()
+        run_name = next((r.get("rule", "") for r in ((getattr(self.window, "state", None) or {}).get("runs") or [])
+                         if str(r.get("id")) == str(run_id)), "")
+        if run_name:
+            open_rule = PushButton("打开规则节点")
+            open_rule.clicked.connect(lambda _=False, name=run_name: (self.goto_rule(name), dialog.accept()))
+            actions.addWidget(open_rule)
+        actions.addStretch()
+        close = PushButton("关")
         close.clicked.connect(dialog.accept)
-        box.addWidget(close)
+        actions.addWidget(close)
+        box.addLayout(actions)
         dialog.exec()

@@ -1,14 +1,15 @@
 # 命令台：白名单运行器（只跑 agent-autoloop 开头）+ 可搜索的命令手册（从 CLI 源码自动提取）。
 from PySide6.QtCore import QProcess
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                               QPlainTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidgetItem, QPlainTextEdit,
+                               QVBoxLayout, QWidget)
+from qfluentwidgets import LineEdit, ListWidget, SearchLineEdit
 
 from .. import cli
 from ..manual import manual
 
-DARK = ("background-color:#1e1e1e; color:#d4d4d4; border:1px solid #444;"
-        "font-family: Consolas, 'Courier New', monospace;")
+from .collapsible import Collapsible
+from .log_panel import LogPanel
 
 
 class Desk(QWidget):
@@ -17,35 +18,50 @@ class Desk(QWidget):
         self.window = window
         self.process = None
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("试命令（输入 agent-autoloop 命令，回车跑，输出原样显示；交互式的去真终端）"))
-        self.input = QLineEdit()
-        self.input.setPlaceholderText("agent-autoloop status")
-        self.input.setStyleSheet("font-family: Consolas, 'Courier New', monospace;")
-        self.input.returnPressed.connect(self.run)
-        layout.addWidget(self.input)
-        self.output = QPlainTextEdit()
-        self.output.setReadOnly(True)
-        self.output.setStyleSheet(DARK)
-        layout.addWidget(self.output, 1)
+        self.sections = []
 
-        layout.addWidget(QLabel("命令手册（从 CLI 源码自动提取，升级后自动更新；双击一条把用法首行填进输入框）"))
-        self.search = QLineEdit()
+        def make_section(title):
+            section = Collapsible(title)
+            section.toggled.connect(self._rebalance)
+            layout.addWidget(section)
+            self.sections.append(section)
+            return section
+
+        self.run_section = make_section("试命令（输入 agent-autoloop 命令，回车跑，输出原样显示；交互式的去真终端）")
+        self.input = LineEdit()
+        self.input.setPlaceholderText("agent-autoloop status")
+        self.input.setProperty("role", "mono")
+        self.input.returnPressed.connect(self.run)
+        self.run_section.content_layout().addWidget(self.input)
+        self.log = LogPanel()
+        self.output = self.log.output
+        self.log.analysis_requested.connect(self.on_analysis)
+        self.run_section.content_layout().addWidget(self.log, 1)
+
+        self.manual_section = make_section("命令手册（从 CLI 源码自动提取，升级后自动更新；双击一条把用法首行填进输入框）")
+        self.search = SearchLineEdit()
         self.search.setPlaceholderText("搜索命令或用法…")
         self.search.textChanged.connect(self.draw_manual)
-        layout.addWidget(self.search)
+        self.manual_section.content_layout().addWidget(self.search)
         bottom = QHBoxLayout()
-        self.list = QListWidget()
+        self.list = ListWidget()
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         bottom.addWidget(self.list, 3)
         bottom.addWidget(self.detail, 7)
         holder = QWidget()
         holder.setLayout(bottom)
-        layout.addWidget(holder, 1)
+        self.manual_section.content_layout().addWidget(holder, 1)
+        self._rebalance()
         self.commands = manual()
         self.list.itemClicked.connect(self.show_usage)
         self.list.itemDoubleClicked.connect(self.fill_input)
         self.draw_manual("")
+
+    def _rebalance(self):
+        layout = self.layout()
+        for section in self.sections:
+            layout.setStretch(layout.indexOf(section), 1 if section.is_expanded() else 0)
 
     def draw_manual(self, query):
         query = query.strip()
@@ -97,4 +113,9 @@ class Desk(QWidget):
         self.output.moveCursor(QTextCursor.End)
         self.output.insertPlainText(text if text.endswith("\n") else text + "\n")
         self.output.ensureCursorVisible()
+
+    def on_analysis(self, _text):
+        self.input.setText("agent-autoloop ask --text ")
+        self.input.setCursorPosition(len(self.input.text()))
+        self.window.flash("日志已复制，粘贴到光标处后回车")
 

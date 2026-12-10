@@ -1,0 +1,36 @@
+{
+  "source": "rules/rules.dev-pipeline.json",
+  "rules": 17,
+  "groups": {
+    "未分组": 12,
+    "dev-pipeline": 5
+  },
+  "groups_count": 2,
+  "max_nodes_on_one_canvas": 6,
+  "definitions": {
+    "sources": 5,
+    "agents": 9,
+    "channels": 3
+  },
+  "event_pairs": 15,
+  "path_fields_in_sample": 25,
+  "features": {
+    "group_pages": true,
+    "collapsible_panels": true,
+    "definition_drawer": true,
+    "event_catalog": true,
+    "rule_wizard": true,
+    "path_pickers": true,
+    "draft_sidecar": true,
+    "master_readonly": true
+  },
+  "operation_model": {
+    "找到并改一条规则": 4,
+    "新建一组规则": 3,
+    "合并进总规则": 5,
+    "新增定义并用于规则": 3,
+    "查事件并用于规则": 3,
+    "用选择框填 Agent 程序路径": 2
+  },
+  "operation_total": 20
+}
