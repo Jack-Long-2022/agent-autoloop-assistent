@@ -148,9 +148,12 @@ class DefinitionDrawer(QDialog):
         outer.addWidget(self.tabs, 1)
         for kind, label in KIND_LABELS.items():
             self.tabs.addTab(self._make_tab(kind), label)
-        note = QLabel("新增 / 修改先落在工作草稿；点合并才写入总规则。登记不等于执行。")
+        note = QLabel("新增 / 修改先落在工作草稿；没有工作草稿时只记在本机账本，合并不会带上。点合并才写入总规则。")
         note.setProperty("role", "secondary")
         outer.addWidget(note)
+        self.status_label = QLabel("")
+        self.status_label.setProperty("role", "secondary")
+        outer.addWidget(self.status_label)
         actions = QHBoxLayout()
         actions.addStretch()
         close = PushButton("关闭")
@@ -263,7 +266,14 @@ class DefinitionDrawer(QDialog):
             QMessageBox.warning(self, "没填 id", "id 不能空。")
             return
         values = {k: v for k, v in values.items() if k != "id"}
-        self.state.setdefault("definitions", {}).setdefault(kind, {})[key] = values
+        ws.record_definition(self.state, kind, key, values)
+        if kind == "events":
+            suffix = "已登记到事件目录；事件由规则里的发出/接收推导，不会单独写进总规则。"
+        elif ws.active_drafts(self.state):
+            suffix = "已存进工作草稿；点「合并草稿」才会写进总规则。"
+        else:
+            suffix = "已记到本机账本；当前没有工作草稿，合并不会带上它，请先派生画布。"
+        self.status_label.setText(f"已保存「{key}」。{suffix}")
 
     def _delete(self, kind):
         item = self._current(kind)
@@ -275,7 +285,8 @@ class DefinitionDrawer(QDialog):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
             return
-        self.state.setdefault("definitions", {}).setdefault(kind, {})[key] = {"__deleted__": True}
+        ws.record_definition(self.state, kind, key, None)
+        self.status_label.setText(f"已标记删除「{key}」，合并草稿时会再确认一次。")
         self._refresh(kind)
 
     def _use(self, kind):

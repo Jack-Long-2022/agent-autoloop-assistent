@@ -1,4 +1,5 @@
 # 画布交互冒烟测试：离屏 Qt，不连中台、不写用户 rules.json。
+import copy
 import json
 import os
 import sys
@@ -14,7 +15,9 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 _app = QApplication.instance() or QApplication(sys.argv)
 
 from assistant import rule_graph as rg  # noqa: E402
+from assistant import workspaces as ws  # noqa: E402
 from assistant.ui import rule_editor as editor_mod  # noqa: E402
+from assistant.ui import rule_wizard as wizard_mod  # noqa: E402
 from assistant.ui.rule_canvas import MIME_KIND, NodePalette  # noqa: E402
 from assistant.ui import rule_forms  # noqa: E402
 
@@ -204,9 +207,191 @@ class CanvasSmoke(unittest.TestCase):
         self.assertNotIn('"x"', raw)
         self.assertTrue(os.path.exists(rg.layout_path(self.path)))
 
+    def test_definition_used_syncs_draft_and_reports(self):
+        editor = self.editor
+        editor.derive_current_group()
+        node = copy.deepcopy(SMALL["rules"][0])
+        node["id"] = "n0"
+        node["trigger"] = "event"
+        node["x"], node["y"] = 0, 0
+        editor.graph["nodes"].append(node)
+        editor._recompute()
+        editor._selected_id = node["id"]
+
+        class ChosenDrawer:
+            chosen = {"kind": "sources", "id": "src-new", "item": {}}
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def exec(self):
+                return True
+
+            def values(self):
+                return copy.deepcopy(editor.workspaces)
+
+        with patch.object(editor_mod, "DefinitionDrawer", ChosenDrawer):
+            editor.open_definitions()
+        self.assertEqual(node["when"]["source"], "src-new")
+        self.assertIn("用到当前节点", editor.output.toPlainText())
+        draft = next(d for d in editor.workspaces["drafts"]
+                     if d["id"] == editor.current_draft_id)
+        self.assertEqual(draft["data"]["rules"][0]["when"]["source"], "src-new")
+
+    def test_runs_dialog_shows_attempts(self):
+        window = StubWindow()
+        window.state = {"runs": [{
+            "id": 41, "rule": "文章·新增识别", "state": "failed", "attempts": 2,
+            "error": "调用 workbuddy 失败：连接超时", "createdAt": "2026-12-10T12:00:00.000Z",
+        }]}
+        dialog = editor_mod.RunsDialog(None, window, "文章·新增识别")
+        self.assertEqual(dialog.table.columnCount(), 6)
+        self.assertEqual(dialog.table.horizontalHeaderItem(2).text(), "重试")
+        self.assertEqual(dialog.table.item(0, 2).text(), "2")
+        self.assertIn("连接超时", dialog.table.item(0, 4).text())
+
     def test_main_window_exposes_focus_rule(self):
         from assistant.ui.main_window import MainWindow
         self.assertTrue(hasattr(MainWindow, "focus_rule"))
+
+    def test_master_scope_is_editable(self):
+        editor = self.editor
+        self.assertEqual(editor.scope, "master")
+        self.assertFalse(editor.readonly)
+        self.assertEqual(editor.scope_combo.itemText(0), "总规则（可编辑）")
+        self.assertNotIn("只读", editor.status_label.text())
+        self.assertNotIn("只读", editor.output.toPlainText())
+
+        node = editor.graph["nodes"][0]
+
+        class FakeForm:
+            def __init__(self, parent, node, data, skills=None, is_new=False):
+                pass
+
+            def exec(self):
+                return True
+
+            def result_node(self):
+                changed = dict(node)
+                changed["prompt"] = "总规则里直接改"
+                return changed
+
+        with patch.object(rule_forms, "RuleDialog", FakeForm):
+            editor.edit_node(node["id"])
+        self.assertEqual(editor.graph["nodes"][0]["prompt"], "总规则里直接改")
+        self.assertIn("未保存改动", editor.status_label.text())
+
+    def test_double_click_on_node_opens_config_form(self):
+        editor = self.editor
+        node = editor.graph["nodes"][0]
+        item = editor.canvas.scene.node_items[node["id"]]
+        seen = []
+        editor.canvas.scene.editRequested.connect(lambda nid: seen.append(nid))
+
+        class FakeForm:
+            def __init__(self, parent, node, data, skills=None, is_new=False):
+                self.node = node
+
+            def exec(self):
+                return True
+
+            def result_node(self):
+                changed = dict(self.node)
+                changed["prompt"] = "双击改过的配置"
+                return changed
+
+        with patch.object(rule_forms, "RuleDialog", FakeForm):
+            item.mouseDoubleClickEvent(MagicMock())
+            self.assertEqual(seen, [node["id"]])
+            # 双击发出的信号已经连到 edit_node：表单真的能改配置并存回画布
+            self.assertEqual(editor.graph["nodes"][0]["prompt"], "双击改过的配置")
+
+    def test_save_as_toggle_renames_buttons_and_writes_copy(self):
+        editor = self.editor
+        self.assertFalse(editor.save_as_toggle.isChecked())
+        self.assertEqual(editor.save_only_btn.text(), "仅保存")
+        editor.save_as_toggle.setChecked(True)
+        self.assertEqual(editor.save_only_btn.text(), "另存副本")
+        self.assertEqual(editor.save_button.text(), "另存副本")
+        self.assertIn("另存", editor.output.toPlainText())
+
+        editor.graph["nodes"][0]["prompt"] = "另存的副本内容"
+        editor._recompute()
+        target = os.path.join(self.tmp.name, "copy.json")
+        with patch.object(editor_mod, "QFileDialog", FakeSaveAsDialog(target)):
+            editor.save(False)
+        with open(target, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["rules"][0]["prompt"], "另存的副本内容")
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["rules"][0]["prompt"], "试跑",
+                             "另存不能动正在使用的 rules.json")
+        self.assertIn("另存到", editor.output.toPlainText())
+
+        editor.save_as_toggle.setChecked(False)
+        self.assertEqual(editor.save_button.text(), "保存并生效")
+
+    def test_save_as_refuses_to_overwrite_live_rules(self):
+        editor = self.editor
+        with patch.object(editor_mod, "QFileDialog", FakeSaveAsDialog(self.path)):
+            editor.save_as()
+        self.assertIn("不能覆盖", editor.output.toPlainText())
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["rules"][0]["prompt"], "试跑")
+
+
+class FakeSaveAsDialog:
+    getSaveFileName = staticmethod(lambda *args, **kwargs: (FakeSaveAsDialog.path, "JSON 文件 (*.json)"))
+    path = None
+
+    def __init__(self, path):
+        FakeSaveAsDialog.path = path
+
+
+class _FakeDefinitionDrawer:
+    chosen = None
+
+    def __init__(self, parent, data, state):
+        self.state = copy.deepcopy(state)
+        ws.record_definition(self.state, "sources", "src-new", {"name": "新来源"})
+        ws.record_definition(self.state, "channels", "chan-new", {"name": "新通道"})
+
+    def exec(self):
+        return True
+
+    def values(self):
+        return self.state
+
+
+class WizardDefinitionRefresh(unittest.TestCase):
+    DATA = {
+        "sources": {"local": {"name": "本机"}},
+        "agents": {"claude": {"name": "Claude"}},
+        "channels": {"desktop": {"name": "桌面"}},
+        "rules": [],
+    }
+
+    def _wizard(self):
+        return wizard_mod.RuleWizard(None, copy.deepcopy(self.DATA), ws.empty_state())
+
+    def test_new_definitions_reach_controls_and_checked_channels_survive(self):
+        wizard = self._wizard()
+        for index in range(wizard.channels_list.count()):
+            if wizard.channels_list.item(index).text() == "desktop":
+                wizard.channels_list.item(index).setCheckState(Qt.Checked)
+        with patch.object(wizard_mod, "DefinitionDrawer", _FakeDefinitionDrawer):
+            wizard._open_definitions("sources")
+        self.assertIn("src-new",
+                      [wizard.source_combo.itemText(i) for i in range(wizard.source_combo.count())])
+        self.assertEqual(wizard._selected_channels(), ["desktop"])
+
+    def test_used_channel_is_checked_after_drawer_closes(self):
+        class ChosenDrawer(_FakeDefinitionDrawer):
+            chosen = {"kind": "channels", "id": "chan-new", "item": {}}
+
+        wizard = self._wizard()
+        with patch.object(wizard_mod, "DefinitionDrawer", ChosenDrawer):
+            wizard._open_definitions("channels")
+        self.assertIn("chan-new", wizard._selected_channels())
 
 
 if __name__ == "__main__":

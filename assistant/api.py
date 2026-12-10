@@ -65,11 +65,16 @@ class Hub:
         return _call(self.url, "POST", f"/v1/cards/{card_id}/delivered", channel_key,
                     {"version": version, "ref": ref})
 
-    def answer(self, channel_key, card_id, choice=None, text=None):
+    def answer(self, channel_key, card_id, choice=None, text=None, by=None, ref=None):
         body = {}
         if choice is not None:
             body["choice"] = choice
         if text:
             body["text"] = text
-        # channel key 的 answer 服务端自动附 by/ref/channel
+        # 通道身份答题必须自报 by/ref：中台会核对 answerers 和送达时登记的 ref，
+        # 缺了就 401（界面上只闪一行状态栏，看起来像「点了没反应」）。
+        if by:
+            body["by"] = by
+        if ref:
+            body["ref"] = ref
         return _call(self.url, "POST", f"/v1/cards/{card_id}/answer", channel_key, body)

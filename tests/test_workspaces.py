@@ -67,6 +67,36 @@ class WorkspacesTests(unittest.TestCase):
         self.assertEqual([a["id"] for a in agents], ["claude", "codex"])
         self.assertEqual(len(ws.dedupe(agents + agents, lambda a: a["id"])), 2)
 
+    def test_new_draft_ids_never_collide(self):
+        drafts = [ws.new_draft(self.master, group)
+                  for group in ("dev", "ops", "dev", "ops")]
+        ids = [d["id"] for d in drafts]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_registered_definition_shows_and_merges(self):
+        state = ws.empty_state()
+        draft = ws.new_draft(self.master, "dev")
+        state["drafts"].append(draft)
+        ws.record_definition(state, "agents", "zcode", {"name": "ZCode", "use": "zcode"})
+        agents = ws.definition_items(self.master, state, "agents")
+        self.assertEqual([a["id"] for a in agents], ["zcode", "claude"])
+        merged, report = ws.merge_draft(self.master, draft)
+        self.assertEqual(report["definitions_added"]["agents"], ["zcode"])
+        self.assertIn("zcode", merged["agents"])
+
+    def test_registered_definition_without_draft_is_visible_only(self):
+        state = ws.empty_state()
+        ws.record_definition(state, "sources", "newsrc", {"name": "新来源"})
+        self.assertIn("newsrc",
+                      [i["id"] for i in ws.definition_items(self.master, state, "sources")])
+        self.assertEqual(state["drafts"], [])
+
+    def test_deleted_registration_hides_item(self):
+        state = ws.empty_state()
+        ws.record_definition(state, "sources", "local", None)
+        self.assertNotIn("local",
+                         [i["id"] for i in ws.definition_items(self.master, state, "sources")])
+
     def test_merge_draft_conflict_choices(self):
         draft = ws.new_draft(self.master, "dev")
         draft["data"]["rules"] = [{"name": "甲", "prompt": "新提示词"}]

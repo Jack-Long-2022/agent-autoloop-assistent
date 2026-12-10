@@ -323,8 +323,8 @@ class RunsDialog(QDialog):
         self.resize(720, 420)
         box = QVBoxLayout(self)
         self.table = QTableWidget()
-        self.table.setColumnCount(5)
-        self.table.setHorizontalHeaderLabels(["#", "状态", "什么时候", "结果 / 原因", "操作"])
+        self.table.setColumnCount(6)
+        self.table.setHorizontalHeaderLabels(["#", "状态", "重试", "什么时候", "结果 / 原因", "操作"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -335,13 +335,14 @@ class RunsDialog(QDialog):
         for row, run in enumerate(runs):
             self.run_ids.append(run.get("id"))
             values = [str(run.get("id", "")), run.get("state", ""),
+                      str(run.get("attempts") or 0),
                       str(run.get("finishedAt") or run.get("createdAt") or ""),
                       (run.get("error") or run.get("summary") or "")[:100]]
             for col, text in enumerate(values):
                 self.table.setItem(row, col, QTableWidgetItem(text))
             btn = PushButton("看时间线")
             btn.clicked.connect(lambda _=False, rid=run.get("id"): self._why(rid))
-            self.table.setCellWidget(row, 4, btn)
+            self.table.setCellWidget(row, 5, btn)
         box.addWidget(self.table, 1)
         if not runs:
             box.addWidget(QLabel("中台没连上，或者这条规则最近没有轮次。"))
@@ -416,7 +417,7 @@ class RuleEditor(QWidget):
         self.scope = "master"
         self.current_draft_id = None
         self.current_page = "全部"
-        self.readonly = True
+        self.readonly = False
 
         root = QVBoxLayout(self)
         header = QHBoxLayout()
@@ -435,7 +436,7 @@ class RuleEditor(QWidget):
         self.pivot.currentItemChanged.connect(self._on_mode_changed)
         bar1.addWidget(self.pivot)
         self.scope_combo = QComboBox()
-        self.scope_combo.addItem("总规则（只读）", "master")
+        self.scope_combo.addItem("总规则（可编辑）", "master")
         self.scope_combo.addItem("工作画布（草稿）", "draft")
         self.scope_combo.currentIndexChanged.connect(self._on_scope_changed)
         bar1.addWidget(self.scope_combo)
@@ -498,9 +499,16 @@ class RuleEditor(QWidget):
         more_btn.setMenu(more)
         bar2.addWidget(more_btn)
         bar2.addStretch()
-        save_only = PushButton("仅保存")
-        save_only.clicked.connect(lambda: self.save(False))
-        bar2.addWidget(save_only)
+        self.save_as_toggle = PushButton("另存")
+        self.save_as_toggle.setCheckable(True)
+        self.save_as_toggle.setToolTip(
+            "打开后：保存会把当前规则另存到你选的新文件，不覆盖正在使用的 rules.json，"
+            "也不会重启中台。适合先留一份副本再改。")
+        self.save_as_toggle.toggled.connect(self._on_save_as_toggled)
+        bar2.addWidget(self.save_as_toggle)
+        self.save_only_btn = PushButton("仅保存")
+        self.save_only_btn.clicked.connect(lambda: self.save(False))
+        bar2.addWidget(self.save_only_btn)
         self.save_button = PrimaryPushButton(FluentIcon.SAVE, "保存并生效")
         self.save_button.clicked.connect(lambda: self.save(True))
         bar2.addWidget(self.save_button)
@@ -676,10 +684,11 @@ class RuleEditor(QWidget):
         if key == "master":
             self.scope = "master"
             self.current_draft_id = None
-            self.readonly = True
+            self.readonly = False
             self.current_page = "全部"
             self.load()
-            self.output.setPlainText("总规则按组分页、只读查看。要改某一组，点「派生画布」。")
+            self.output.setPlainText("总规则可以直接编辑：双击节点改配置，拖动改位置，连线改事件。"
+                                     "保存前会校验、备份并跑引擎 check；想先留副本就打开「另存」。")
             return
         draft = self._active_draft()
         if not draft:
@@ -730,13 +739,6 @@ class RuleEditor(QWidget):
                               for n in self.graph["nodes"]}
         ws.save(self.workspaces)
 
-    def _guard_readonly(self):
-        if self.scope == "master":
-            self.output.setPlainText("总规则是只读的。想改某一组，点「派生画布」，"
-                                     "在独立草稿里改完再合并。")
-            return True
-        return False
-
     # —— 草稿 / 定义 / 向导 ——
     def derive_current_group(self):
         meta = getattr(self, "page_meta", {}).get(self.current_page) or {}
@@ -766,16 +768,24 @@ class RuleEditor(QWidget):
             return
         self.workspaces = dialog.values()
         ws.save(self.workspaces)
-        self._apply_chosen(dialog.chosen)
+        applied = self._apply_chosen(dialog.chosen)
         self._recompute()
-        self.output.setPlainText("定义已更新。新增 / 删除先在工作草稿里，合并时才写总规则。")
+        if applied:
+            self.mark_dirty()
+            where = ("已存进工作草稿，点「合并草稿」才写总规则。" if self.scope == "draft"
+                     else "还没写总规则，点「保存」才会写。")
+            self.output.setPlainText(f"已把「{dialog.chosen['id']}」用到当前节点；改动{where}")
+        elif dialog.chosen:
+            self.output.setPlainText("定义登记了，但没选中节点，用不到；先在画布上选一个节点再点「用到」。")
+        else:
+            self.output.setPlainText("定义已更新。新增 / 删除先在工作草稿里，合并时才写总规则。")
 
     def _apply_chosen(self, chosen):
         if not chosen or self.graph is None:
-            return
+            return False
         node = self._find(self._selected_id)
         if not node:
-            return
+            return False
         kind, item = chosen["kind"], chosen["item"]
         if kind == "agents":
             node["to"] = chosen["id"]
@@ -797,10 +807,9 @@ class RuleEditor(QWidget):
             else:
                 node["when"] = {"source": source, "types": [type_name]}
                 node["trigger"] = "event"
+        return True
 
     def open_wizard(self):
-        if self._guard_readonly():
-            return
         language = (self._active_draft() or {}).get("language") or self.workspaces.get("language") or ""
         dialog = RuleWizard(self, self.data, self.workspaces,
                             group=self.current_page if self.current_page not in ("", "全部") else "未分组",
@@ -822,6 +831,19 @@ class RuleEditor(QWidget):
         key = changed if isinstance(changed, str) else self.pivot.currentRouteKey()
         if key in MODE_KEYS:
             self.stack.setCurrentIndex(MODE_KEYS.index(key))
+
+    def _on_save_as_toggled(self, checked):
+        """另存开关：打开后两个保存按钮都改写副本，不碰正在使用的 rules.json。"""
+        if checked:
+            self.save_only_btn.setText("另存副本")
+            self.save_button.setText("另存副本")
+            self.output.setPlainText(
+                "已打开「另存」：点保存会让你选一个文件，把当前规则写过去；"
+                "正在使用的 rules.json 不会动，中台也不会重启。")
+        else:
+            self.save_only_btn.setText("仅保存")
+            self.save_button.setText("保存并生效")
+            self.output.setPlainText("已关掉「另存」：保存会写回正在使用的 rules.json。")
 
     def set_mode(self, key):
         self.pivot.setCurrentItem(key)
@@ -845,7 +867,7 @@ class RuleEditor(QWidget):
         self.original = json.loads(json.dumps(data))
         self.data = data
         self.scope = "master"
-        self.readonly = True
+        self.readonly = False
         self.current_draft_id = None
         self.current_page = "全部"
         self.scope_combo.blockSignals(True)
@@ -935,7 +957,7 @@ class RuleEditor(QWidget):
     def _update_status(self):
         if self.graph is None:
             return
-        scope = "工作草稿" if self.scope == "draft" else "总规则（只读）"
+        scope = "工作草稿" if self.scope == "draft" else "总规则（可编辑）"
         page = f" · 当前页：{self.current_page}" if self.current_page else ""
         text = f"{scope}{page} · {len(self.graph['nodes'])} 个节点 · {len(self.graph['edges'])} 条连线"
         if self.graph["dangling"]:
@@ -1018,8 +1040,6 @@ class RuleEditor(QWidget):
         return next((n for n in self.graph["nodes"] if n["id"] == nid), None)
 
     def new_node(self, kind):
-        if self._guard_readonly():
-            return
         center = self.canvas.mapToScene(self.canvas.viewport().rect().center())
         node = rg.new_node(kind, index=len(self.graph["nodes"]) + 1)
         node["x"] = center.x() - NODE_W / 2
@@ -1027,15 +1047,11 @@ class RuleEditor(QWidget):
         self._open_form(node, is_new=True, then_append=True)
 
     def on_node_dropped(self, kind, pos):
-        if self._guard_readonly():
-            return
         node = rg.new_node(kind, index=len(self.graph["nodes"]) + 1)
         node["x"], node["y"] = pos.x() - NODE_W / 2, pos.y() - NODE_H / 2
         self._open_form(node, is_new=True, then_append=True)
 
     def edit_node(self, nid):
-        if self._guard_readonly():
-            return
         node = self._find(nid)
         if node:
             self._open_form(dict(node), is_new=False)
@@ -1060,8 +1076,6 @@ class RuleEditor(QWidget):
         self.canvas.focus_node(result["name"])
 
     def on_link_made(self, src_id, dst_id):
-        if self._guard_readonly():
-            return
         src, dst = self._find(src_id), self._find(dst_id)
         if not src or not dst or src is dst:
             return
@@ -1080,8 +1094,6 @@ class RuleEditor(QWidget):
         self.window.flash("连线已写进规则，别忘了保存")
 
     def node_action(self, nid, action):
-        if self._guard_readonly() and action in ("edit", "duplicate", "delete"):
-            return
         node = self._find(nid)
         if not node:
             return
@@ -1212,6 +1224,9 @@ class RuleEditor(QWidget):
 
     # —— 保存 / 历史 ——
     def save(self, and_restart=True):
+        if getattr(self, "save_as_toggle", None) is not None and self.save_as_toggle.isChecked():
+            self.save_as()
+            return
         if self.scope == "draft":
             data = self._collect_data()
             if data is None:
@@ -1248,6 +1263,43 @@ class RuleEditor(QWidget):
         self.output.setPlainText("保存中（自动备份 → 写盘 → 引擎 check）…")
         self.window.in_background(lambda: installer.save_rules_text(text),
                                   on_done=lambda pair: self._on_saved(pair, data, and_restart))
+
+    def save_as(self):
+        """另存副本：校验后写到用户选的文件，不碰 rules.json，也不重启中台。"""
+        data = self._collect_data()
+        if data is None:
+            return
+        issues = rg.validate(data, self._validation_graph(data), check_fs=True)
+        errors = [i for i in issues if i["level"] == "error"]
+        self._show_issues(issues)
+        if errors:
+            self.output.setPlainText("没另存。先修这些错误：\n" +
+                                    "\n".join(f"· {e['name']} · {e['field']}：{e['message']}"
+                                              for e in errors))
+            self.window.flash("有错误，没另存", 12)
+            return
+
+        folder = os.path.dirname(self.rules_path)
+        suggested = os.path.join(folder, "rules-copy.json")
+        path, _ = QFileDialog.getSaveFileName(self, "另存规则副本", suggested, "JSON 文件 (*.json)")
+        if not path:
+            return
+        path = path if path.lower().endswith(".json") else path + ".json"
+        if os.path.abspath(path) == os.path.abspath(self.rules_path):
+            self.output.setPlainText("另存不能覆盖正在使用的 rules.json。请换个文件名。")
+            return
+        try:
+            backup = jsonio.save_with_backup(path, data)
+        except OSError as error:
+            self.output.setPlainText(f"另存失败：{error}")
+            self.window.flash("另存失败", 12)
+            return
+        note = f"（目标已存在，旧版备份在 {os.path.basename(backup)}）" if backup and os.path.exists(backup) else ""
+        self.output.setPlainText(
+            f"已另存到 {path}{note}\n"
+            "正在使用的 rules.json 一个字没动，中台也不重启；"
+            "要让这份副本生效，得先把它换回 rules.json 再保存并生效。")
+        self.window.flash("副本已另存", 8)
 
     def _on_saved(self, pair, data, and_restart):
         ok, message = pair
@@ -1323,9 +1375,12 @@ class RuleEditor(QWidget):
             self.load()
             self.pending_restart = True
             self._update_status()
+            defs_added = sum(len(v) for v in final_report["definitions_added"].values())
+            defs_deleted = sum(len(v) for v in final_report["definitions_deleted"].values())
             self.output.appendPlainText(
                 f"已合并：新增 {len(final_report['rules_added'])} 条规则，"
-                f"跳过 {len(final_report['rules_skipped'])} 条。中台还在跑旧规则。")
+                f"跳过 {len(final_report['rules_skipped'])} 条；"
+                f"定义新增 {defs_added} 条、删除 {defs_deleted} 条。中台还在跑旧规则。")
             if and_restart:
                 self._restart()
 

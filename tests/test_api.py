@@ -54,6 +54,14 @@ class HubContract(unittest.TestCase):
         request = self._last_request()
         self.assertEqual(json.loads(request.data.decode()), {"text": "好的"})
 
+    def test_answer_sends_channel_identity(self):
+        # 通道 key 答题必须带 by/ref，否则中台 401「这个人不能回答这张卡片」。
+        self.hub.answer("channel-key", 42, choice=0, by="assistant", ref="assistant-42")
+        request = self._last_request()
+        self.assertEqual(request.full_url, "http://hub.local/v1/cards/42/answer")
+        self.assertEqual(json.loads(request.data.decode()),
+                         {"choice": 0, "by": "assistant", "ref": "assistant-42"})
+
     def test_next_card_long_poll_timeout(self):
         self.hub.next_card("channel-key", wait=5)
         self.assertEqual(self.urlopen.call_args.kwargs["timeout"], 35)

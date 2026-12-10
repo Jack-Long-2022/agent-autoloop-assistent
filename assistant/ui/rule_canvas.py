@@ -34,7 +34,7 @@ class NodeItem(QGraphicsObject):
 
     def _tooltip(self):
         lines = [self.node["name"], rg.TRIGGERS[self.node["trigger"]]["label"],
-                 rg.describe_node(self.node)]
+                 rg.describe_node(self.node), "双击：查看 / 修改这条规则的配置"]
         for issue in self.issues:
             lines.append(f"[{issue['level']}] {issue['message']}")
         return "\n".join(lines)

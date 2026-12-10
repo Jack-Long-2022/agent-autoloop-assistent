@@ -158,31 +158,46 @@ class RuleWizard(QDialog):
             return
         self.state = drawer.values()
         chosen = drawer.chosen
+        checked = set(self._selected_channels())
+        self._refresh_definition_controls(checked, chosen, kind)
+        self._refresh_events()
         if kind == "events" and chosen:
-            self.source_combo.setCurrentText(chosen["item"].get("source", ""))
-            self.types_combo.setCurrentText(chosen["item"].get("type", ""))
-            self.emit_source_combo.setCurrentText(chosen["item"].get("source", ""))
-            self.emit_types_combo.setCurrentText(chosen["item"].get("type", ""))
-        elif kind == "agents" and chosen:
-            self.agent_combo.setCurrentText(chosen["id"])
-        elif kind == "channels" and chosen:
-            for index in range(self.channels_list.count()):
-                item = self.channels_list.item(index)
-                if item.text() == chosen["id"]:
-                    item.setSelected(True)
+            source = chosen["item"].get("source", "")
+            type_name = chosen["item"].get("type", "")
+            self.source_combo.setCurrentText(source)
+            self.types_combo.setCurrentText(type_name)
+            self.emit_source_combo.setCurrentText(source)
+            self.emit_types_combo.setCurrentText(type_name)
+        self._refresh_preview()
+
+    def _refresh_definition_controls(self, checked, chosen, kind):
+        """抽屉关掉后把新登记的东西补进控件，保住用户已经填/勾的内容。"""
+        for combo in (self.source_combo, self.emit_source_combo):
+            current = combo.currentText()
+            existing = {combo.itemText(i) for i in range(combo.count())}
+            for item in self._definition_items("sources"):
+                if item["id"] not in existing:
+                    combo.addItem(item["id"])
+            if current and combo.currentText() != current:
+                combo.setCurrentText(current)
+
+        current_agent = self.agent_combo.currentText()
         self.agent_combo.clear()
         for item in self._definition_items("agents"):
             self.agent_combo.addItem(item["id"], item["id"])
         if chosen and kind == "agents":
             self.agent_combo.setCurrentText(chosen["id"])
+        elif current_agent:
+            self.agent_combo.setCurrentText(current_agent)
+
         self.channels_list.clear()
         for item in self._definition_items("channels"):
-            row = QListWidgetItem(item["id"])
+            key = item["id"]
+            row = QListWidgetItem(key)
             row.setFlags(row.flags() | Qt.ItemIsUserCheckable)
-            row.setCheckState(Qt.Unchecked)
+            picked = bool(chosen and kind == "channels" and key == chosen["id"])
+            row.setCheckState(Qt.Checked if key in checked or picked else Qt.Unchecked)
             self.channels_list.addItem(row)
-        self._refresh_events()
-        self._refresh_preview()
 
     def _selected_channels(self):
         return [self.channels_list.item(i).text()

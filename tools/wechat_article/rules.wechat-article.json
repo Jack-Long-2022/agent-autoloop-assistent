@@ -1,0 +1,85 @@
+{
+  "sources": {
+    "wechat-article": {
+      "name": "公众号文章目录"
+    }
+  },
+  "agents": {
+    "wechat-collector": {
+      "name": "公众号文章目录采集器",
+      "worker": "hjh202302112258",
+      "use": "command",
+      "command": [
+        "D:/python/Python311/python.exe",
+        "C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py",
+        "collect",
+        "--target",
+        "C:/Users/Administrator/.agent-autoloop/worker/wechat-article",
+        "--state",
+        "C:/Users/Administrator/.agent-autoloop/worker/wechat-article.state.json",
+        "--context",
+        "{context}"
+      ]
+    },
+    "workbuddy": {
+      "name": "CodeBuddy 命令行",
+      "worker": "hjh202302112258",
+      "use": "command",
+      "command": [
+        "node",
+        "C:/Users/Administrator/.agent-autoloop/bin/run-codebuddy.js",
+        "-p",
+        "{prompt}",
+        "-y",
+        "--output-format",
+        "text",
+        "--port",
+        "0"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "name": "公众号文章·目录采集",
+      "when": {
+        "cron": "*/1 * * * *"
+      },
+      "to": "wechat-collector",
+      "cwd": "C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant",
+      "group": "wechat-article-collect",
+      "prompt": "扫描公众号文章目录，把新增或到期待重试的文章通过回执 events 发给中台。",
+      "emits": {
+        "source": "wechat-article",
+        "types": [
+          "article.new",
+          "article.invalid"
+        ]
+      },
+      "tell": "needed"
+    },
+    {
+      "name": "公众号文章·处理发布",
+      "when": {
+        "source": "wechat-article",
+        "types": [
+          "article.new",
+          "article.invalid"
+        ]
+      },
+      "to": "workbuddy",
+      "cwd": "C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant",
+      "group": "wechat-article-publish",
+      "parallel": 3,
+      "skill": "yanxu-publisher",
+      "prompt": "你是公众号文章发布处理器。本轮资料在 context.json，events 里的 detail 是 JSON 字符串。\n只处理来源 wechat-article、类型 article.new 或 article.invalid 的事件；别的事件直接写“没事可做”。\n\n一、格式不合规（article.invalid）\n1. 跑命令：D:/python/Python311/python.exe C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py invalid --state C:/Users/Administrator/.agent-autoloop/worker/wechat-article.state.json --article-id <article_id> --reason <detail.error>\n2. 第一行结论写“公众号文章 <标题> 格式不合规，已跳过：<原因>”。\n3. 回执发 notice（fyi=true，key=article-invalid-<article_id>）和 events：\n   {\"id\":\"failed-<article_id>\",\"type\":\"article.failed\",\"subject\":\"<article_id>\",\"summary\":\"<原因>\"}\n\n二、正常文章（article.new）\n1. 从 detail 取 article_id、path、title。先跑：\n   D:/python/Python311/python.exe C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py claim --state C:/Users/Administrator/.agent-autoloop/worker/wechat-article.state.json --article-id <article_id> --path <path> --title <title>\n   若返回 skip=true 且状态是 published，写“公众号文章已发布过，跳过”，不要重复建稿。\n2. 若 claim 没给 info_id：先 list_wechat_accounts 查账号（只有一个账号直接用它；多个账号不要猜，用 ask 问本人）；\n   再跑 D:/python/Python311/python.exe C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py blocks --path <path> 拿到 blocks，把它原样传给 compose_article。\n   title 取 detail.title，超过 30 字截到 30 字；abstract 用正文前 80 字；不填 cover_img，不填图片块。\n   只用 compose_article，不要调用 create_article。compose 成功后立刻跑：\n   D:/python/Python311/python.exe C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py composed --state C:/Users/Administrator/.agent-autoloop/worker/wechat-article.state.json --article-id <article_id> --info-id <compose 返回的 info_id>\n   若 claim 已给 info_id，跳过 compose，直接复用它。\n3. 调 publish_article：info_id 用上一步的 ID，account_id 用查到的账号 ID，theme_id 省略。\n   目标只是公众号草稿箱，不群发。返回 async=true/status=0 时算已提交，media_id 记 “async-pending”。\n4. 成功后跑：\n   D:/python/Python311/python.exe C:/Users/Administrator/Desktop/学习/agent_autoloop/autoloop-assistant/tools/wechat_article/pipeline.py published --state C:/Users/Administrator/.agent-autoloop/worker/wechat-article.state.json --article-id <article_id> --info-id <info_id> --media-id <media_id 或 async-pending> --account-id <account_id>\n5. 第一行结论写“公众号草稿已建：<标题>（<info_id>）”。\n6. 回执发 notice（fyi=true，key=article-published-<article_id>，正文含标题、账号、info_id、media_id）和 events：\n   {\"id\":\"published-<article_id>\",\"type\":\"article.published\",\"subject\":\"<article_id>\",\"summary\":\"<info_id>\"}\n\n三、失败\n临时错误（网络、连接器超时、服务 5xx）第一行写“没跑成：原因”，不改状态，交中台重试。\n需要本人登录或授权阻塞写“待你处理：原因”并交 ask，不要伪装成功。\n绝对不要编造 info_id；没拿到成功响应前不要调用 published。",
+      "emits": {
+        "source": "wechat-article",
+        "types": [
+          "article.published",
+          "article.failed"
+        ]
+      },
+      "tell": "always"
+    }
+  ]
+}

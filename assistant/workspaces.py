@@ -10,6 +10,7 @@ import fnmatch
 import json
 import os
 import tempfile
+import uuid
 
 from . import env
 
@@ -128,19 +129,36 @@ def active_drafts(state: dict) -> list[dict]:
 
 
 def definition_items(master: dict, state: dict, kind: str) -> list[dict]:
-    """总规则里的定义 + 草稿里的定义，按 id 去重，总规则优先。"""
+    """抽屉登记的定义 + 草稿里的定义 + 总规则里的定义，按 id 去重，草稿优先。"""
     sources: list[dict] = []
-    for data in [master] + [d.get("data") or {} for d in active_drafts(state)]:
-        for key, value in (data.get(kind) or {}).items():
+    deleted: set[str] = set()
+
+    def collect(bucket):
+        for key, value in (bucket or {}).items():
             if isinstance(value, dict) and value.get("__deleted__"):
+                deleted.add(key)
                 continue
-            if isinstance(value, dict):
-                item = copy.deepcopy(value)
-            else:
-                item = {"name": str(value)}
+            item = copy.deepcopy(value) if isinstance(value, dict) else {"name": str(value)}
             item["id"] = key
             sources.append(item)
-    return dedupe(sources, lambda item: item["id"])
+
+    collect((state.get("definitions") or {}).get(kind) or {})
+    for data in [d.get("data") or {} for d in active_drafts(state)] + [master]:
+        collect(data.get(kind) or {})
+    return [item for item in dedupe(sources, lambda i: i["id"]) if item["id"] not in deleted]
+
+
+def record_definition(state: dict, kind: str, key: str, values: dict | None) -> None:
+    """抽屉登记一条定义：写旁路账本，并同步进活动草稿，合并时才会带上。
+
+    values 为 None 表示删除。events 只进账本，用于事件目录展示；它不属于
+    draft.data 的字段，合并时由规则里的 emits/when 推导。
+    """
+    bucket = state.setdefault("definitions", {}).setdefault(kind, {})
+    bucket[key] = {"__deleted__": True} if values is None else copy.deepcopy(values)
+    if kind in ("sources", "agents", "channels"):
+        for draft in active_drafts(state):
+            draft.setdefault("data", {}).setdefault(kind, {})[key] = copy.deepcopy(bucket[key])
 
 
 def _event_pairs(rule: dict) -> list[tuple[str, str, str]]:
@@ -163,6 +181,8 @@ def event_catalog(master: dict, state: dict) -> list[dict]:
     drafts = [d.get("data") or {} for d in active_drafts(state)]
     saved: dict[tuple[str, str], dict] = {}
     for key, value in (state.get("definitions", {}).get("events") or {}).items():
+        if isinstance(value, dict) and value.get("__deleted__"):
+            continue
         if isinstance(value, dict):
             source = str(value.get("source") or "")
             type_name = str(value.get("type") or value.get("name") or key)
@@ -202,7 +222,7 @@ def new_draft(master: dict, group: str = "未分组", name: str | None = None,
               language: str | None = None) -> dict:
     """从总规则派生一张空工作画布，只复制定义，不复制规则。"""
     return {
-        "id": f"draft-{len(str(group))}-{len(str(name or group))}",
+        "id": f"draft-{uuid.uuid4().hex[:8]}",
         "name": name or f"{group} · 工作画布",
         "group": group or "未分组",
         "language": language or "",
