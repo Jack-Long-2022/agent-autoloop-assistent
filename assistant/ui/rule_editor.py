@@ -3,17 +3,19 @@
 import copy
 import datetime
 import json
+import math
 import os
 import re
 import shutil
+import unicodedata
 
-from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtGui import (QColor, QFont, QPainter, QSyntaxHighlighter, QTextCharFormat,
                            QTextCursor, QTextFormat)
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                               QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
-                               QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDialog, QFileDialog,
+                               QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
+                               QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
                                QVBoxLayout, QWidget, QDateTimeEdit, QSpinBox)
 from qfluentwidgets import FluentIcon, LineEdit, Pivot, PrimaryPushButton, PushButton
 
@@ -27,6 +29,12 @@ from .rule_wizard import RuleWizard
 
 MODE_KEYS = ("canvas", "source", "import")
 MODE_LABELS = {"canvas": "画布", "source": "源码", "import": "导入 / 调试"}
+
+
+def _display_width(text: str) -> int:
+    """全角字符算两格，用来估算 QLabel 折行后的行数。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+               for ch in text)
 
 
 class JsonHighlighter(QSyntaxHighlighter):
@@ -171,26 +179,51 @@ class MergeDialog(QDialog):
     def __init__(self, parent, report, changes, path_issues):
         super().__init__(parent)
         self.setWindowTitle(f"合并到总规则 · {len(report.get('conflicts', []))} 处冲突")
-        self.resize(780, 560)
+        self.resize(980, 600)
         box = QVBoxLayout(self)
-        box.addWidget(QLabel("同名/同 id 不会静默覆盖。逐条选好再合并。"))
+        box.addWidget(QLabel(
+            "规则按【名称】匹配，定义按【id】匹配；同名不会静默覆盖，逐条选好再合并。\n"
+            "规则不同名 → 追加（不管是否同一个 group）；"
+            "skip=跳过、overwrite=覆盖、rename=改名后追加、delete=从总规则删除。"))
         self.table = QTableWidget()
-        self.table.setColumnCount(3)
-        self.table.setHorizontalHeaderLabels(["类型", "键", "怎么处理"])
+        self.table.setColumnCount(4)
+        self.table.setHorizontalHeaderLabels(
+            ["类型", "键", "关键差异（总规则 → 草稿）", "怎么处理"])
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.table.setColumnWidth(0, 70)
+        self.table.setColumnWidth(1, 130)
+        self.table.setColumnWidth(3, 96)
+        self.table.verticalHeader().setVisible(False)
         conflicts = report.get("conflicts", [])
         self.table.setRowCount(len(conflicts))
         self.combos = []
         for row, conflict in enumerate(conflicts):
             self.table.setItem(row, 0, QTableWidgetItem(str(conflict.get("kind"))))
             self.table.setItem(row, 1, QTableWidgetItem(str(conflict.get("key"))))
+            diffs = conflict.get("diff") or []
+            text = ws.format_conflict_diff(diffs)
+            label = QLabel(text)
+            label.setWordWrap(True)
+            label.setContentsMargins(6, 4, 6, 4)
+            label.setProperty("role", "mono")
+            label.setToolTip(text)
+            if not diffs:
+                label.setEnabled(False)
+            self.table.setCellWidget(row, 2, label)
+            # QLabel 会自动折行，行高按「全角算 2 格」估算，避免长提示词被压扁
+            width = max(self.table.columnWidth(2),
+                        self.width() - 70 - 130 - 96 - 40)
+            per_line = max(12, max(1, width - 16) // 9)
+            lines = sum(max(1, math.ceil(_display_width(part) / per_line))
+                        for part in text.splitlines())
+            self.table.setRowHeight(row, max(46, 19 * lines + 12))
             combo = QComboBox()
             options = ["skip", "overwrite", "rename"]
             if conflict.get("kind") in ("sources", "agents", "channels"):
                 options.append("delete")
             combo.addItems(options)
             combo.setCurrentText(str(conflict.get("choice") or "skip"))
-            self.table.setCellWidget(row, 2, combo)
+            self.table.setCellWidget(row, 3, combo)
             self.combos.append((conflict, combo))
         box.addWidget(self.table, 1)
         if path_issues:
@@ -214,8 +247,7 @@ class MergeDialog(QDialog):
     def choices(self):
         result = {}
         for conflict, combo in self.combos:
-            key = f"{conflict.get('kind')}:{conflict.get('key')}"
-            result[key] = combo.currentText()
+            result[ws.conflict_choice_key(conflict)] = combo.currentText()
         return result
 
 
@@ -400,6 +432,75 @@ class CanvasHost(QWidget):
                                        self.inspector.width(), height)
 
 
+class GroupTabBar(QWidget):
+    """一排平铺的分组页签，替代原来的下拉框。
+
+    对外保留 QComboBox 的接口（count / addItems / setCurrentText /
+    currentText / setCurrentIndex / currentTextChanged），这样分页逻辑和
+    既有调用不用改；区别是每项都是一个真正看得见、点得到的标签。
+    """
+
+    currentTextChanged = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        self._buttons = []
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        self._group.buttonClicked.connect(self._on_clicked)
+
+    def _on_clicked(self, button):
+        self.currentTextChanged.emit(button.text())
+
+    def addItem(self, text):
+        text = str(text)
+        button = PushButton(text)
+        button.setCheckable(True)
+        button.setMinimumWidth(56)
+        button.setProperty("role", "tab")
+        self._group.addButton(button)
+        self.layout().addWidget(button)
+        self._buttons.append(button)
+        return button
+
+    def addItems(self, texts):
+        for text in texts:
+            self.addItem(text)
+
+    def clear(self):
+        for button in list(self._buttons):
+            self._group.removeButton(button)
+            self.layout().removeWidget(button)
+            button.deleteLater()
+        self._buttons.clear()
+
+    def count(self):
+        return len(self._buttons)
+
+    def currentIndex(self):
+        checked = self._group.checkedButton()
+        return self._buttons.index(checked) if checked in self._buttons else -1
+
+    def currentText(self):
+        checked = self._group.checkedButton()
+        return checked.text() if checked else ""
+
+    def setCurrentIndex(self, index):
+        if 0 <= index < len(self._buttons):
+            self._buttons[index].setChecked(True)
+            self.currentTextChanged.emit(self._buttons[index].text())
+
+    def setCurrentText(self, text):
+        for button in self._buttons:
+            if button.text() == text:
+                button.setChecked(True)
+                self.currentTextChanged.emit(text)
+                return
+
+
 class RuleEditor(QWidget):
     def __init__(self, window):
         super().__init__()
@@ -440,9 +541,10 @@ class RuleEditor(QWidget):
         self.scope_combo.addItem("工作画布（草稿）", "draft")
         self.scope_combo.currentIndexChanged.connect(self._on_scope_changed)
         bar1.addWidget(self.scope_combo)
-        self.group_tabs = QComboBox()
+        self.group_tabs = GroupTabBar()
+        self.group_tabs.setToolTip("按 group 分页；点标签只看这一组，点「全部」看整张图")
         self.group_tabs.currentTextChanged.connect(self._on_page_changed)
-        bar1.addWidget(self.group_tabs)
+        bar1.addWidget(self.group_tabs, 1)
         self.search = LineEdit()
         self.search.setPlaceholderText("搜索规则 / Agent / 事件类型")
         self.search.setFixedWidth(190)
@@ -478,6 +580,12 @@ class RuleEditor(QWidget):
         self.derive_btn = PushButton("派生画布")
         self.derive_btn.clicked.connect(self.derive_current_group)
         bar2.addWidget(self.derive_btn)
+        self.load_draft_btn = PushButton("载入草稿文件 ▾")
+        self.load_draft_btn.setToolTip(
+            "左键选一个之前另存出来的规则 json 作为独立草稿；"
+            "点右边箭头可直接打开最近载入过的文件。")
+        self.load_draft_btn.clicked.connect(self._open_recent_menu)
+        bar2.addWidget(self.load_draft_btn)
         self.merge_btn = PushButton("合并草稿")
         self.merge_btn.clicked.connect(lambda: self.merge_current_draft(False))
         bar2.addWidget(self.merge_btn)
@@ -886,6 +994,98 @@ class RuleEditor(QWidget):
         self.source_status.setText("✓ 与画布同步")
         self._update_status()
 
+    def _open_recent_menu(self, _checked=False):
+        """载入按钮：优先弹最近文件菜单，没有记录时直接走文件选择框。"""
+        recent = [p for p in self.workspaces.get("recentFiles", [])
+                  if isinstance(p, str) and p]
+        menu = QMenu(self)
+        if recent:
+            for path in recent:
+                exists = os.path.exists(path)
+                label = os.path.basename(path) + ("" if exists else "（文件已不在，移除）")
+                action = menu.addAction(label)
+                action.setData(path)
+                action.triggered.connect(lambda _c=False, p=path: self.load_draft_file(p))
+            menu.addSeparator()
+        choose = menu.addAction("从磁盘选文件…")
+        choose.triggered.connect(lambda _c=False: self.load_draft_file())
+        menu.exec(self.load_draft_btn.mapToGlobal(self.load_draft_btn.rect().bottomLeft()))
+
+    def load_draft_file(self, path=None):
+        """载入一份已有的规则 json 作为独立草稿编辑，不碰正在使用的 rules.json。
+
+        path 为空时弹文件选择框；给定时直接载入（便于测试/复用）。
+        """
+        if not path:
+            folder = os.path.dirname(self.rules_path) if self.rules_path else ""
+            path, _ = QFileDialog.getOpenFileName(
+                self, "载入草稿文件", folder, "规则文件 (*.json);;所有文件 (*)")
+        if not path:
+            return
+        try:
+            data = jsonio.load(path)
+        except (OSError, ValueError) as error:
+            self.output.setPlainText(f"读不到这个文件：{error}")
+            # 最近文件里失效的条目顺手清掉，别让用户反复点到坏项
+            before = self.workspaces.get("recentFiles", [])
+            self.workspaces["recentFiles"] = [
+                p for p in before if os.path.abspath(p) != os.path.abspath(path)]
+            ws.save(self.workspaces)
+            self.window.flash("载入失败：文件读不了", 12)
+            return
+        if not isinstance(data, dict) or not isinstance(data.get("rules"), list):
+            self.output.setPlainText("这不像规则文件：缺少 rules 列表。换个文件试试。")
+            self.window.flash("载入失败：格式不对", 12)
+            return
+        # 同一份文件重复载入：复用已有草稿、刷新内容，避免越点越多张
+        existing = next((d for d in self.workspaces.get("drafts", [])
+                         if d.get("sourceFile") and
+                         os.path.abspath(d["sourceFile"]) == os.path.abspath(path)
+                         and not d.get("mergedAt")), None)
+        if existing:
+            existing["data"] = copy.deepcopy(data)
+            existing["name"] = os.path.splitext(os.path.basename(path))[0] + " · 工作草稿"
+            draft = existing
+            reused = True
+        else:
+            name = os.path.splitext(os.path.basename(path))[0]
+            draft = ws.new_draft(self.original, "载入", name=f"{name} · 工作草稿",
+                                 language=(self.workspaces.get("language") or ""))
+            draft["data"] = copy.deepcopy(data)
+            draft["sourceFile"] = path
+            self.workspaces.setdefault("drafts", []).append(draft)
+            reused = False
+        ws.remember_recent_file(self.workspaces, path)
+        ws.save(self.workspaces)
+        self._open_draft(draft)
+        self.set_mode("canvas")
+        verb = "已刷新" if reused else "已载入"
+        self.output.setPlainText(
+            f"{verb} {path}（{len(data['rules'])} 条规则）到独立工作草稿。\n"
+            "改完点「合并草稿」才会写进总规则；源文件本身不会被改动。")
+        self.window.flash("草稿已载入", 8)
+
+    def _open_draft(self, draft):
+        """把一个草稿对象切到前台编辑；载入文件与派生共用这一段。"""
+        self.current_draft_id = draft["id"]
+        self.scope = "draft"
+        self.readonly = False
+        self.data = copy.deepcopy(draft.get("data") or {})
+        positions = draft.get("positions") or {}
+        self.graph = rg.parse_rules(self.data, positions)
+        rg.ensure_layout(self.graph, positions)
+        self.current_page = "全部"
+        self._selected_id = None
+        self.scope_combo.blockSignals(True)
+        self.scope_combo.setCurrentIndex(1)
+        self.scope_combo.blockSignals(False)
+        self._recompute()
+        self._loading_source = True
+        self.source_editor.setPlainText(jsonio.dump(self.data))
+        self.source_editor.mark_error(None)
+        self._loading_source = False
+        self.source_status.setText("✓ 草稿源码与画布同步")
+
     def load_sample(self):
         path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                             "rules", "rules.dev-pipeline.json")
@@ -896,16 +1096,16 @@ class RuleEditor(QWidget):
             return
         draft = ws.new_draft(self.original, "样例", name="样例草稿")
         draft["data"] = copy.deepcopy(data)
-        draft["positions"] = {n["name"]: {"x": n["x"], "y": n["y"]}
-                              for n in (self.graph["nodes"] if self.graph else [])}
+        # 样例规则名和当前画布不一样，不能套当前坐标；交给自动布局排
+        positions = {}
         self.workspaces.setdefault("drafts", []).append(draft)
         self.current_draft_id = draft["id"]
         self.scope = "draft"
         self.readonly = False
         self.current_page = "全部"
         self.data = copy.deepcopy(data)
-        self.graph = rg.parse_rules(self.data, draft["positions"])
-        rg.ensure_layout(self.graph, draft["positions"])
+        self.graph = rg.parse_rules(self.data, positions)
+        rg.ensure_layout(self.graph, positions)
         self.scope_combo.blockSignals(True)
         self.scope_combo.setCurrentIndex(1)
         self.scope_combo.blockSignals(False)

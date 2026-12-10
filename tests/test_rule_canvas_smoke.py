@@ -338,6 +338,136 @@ class CanvasSmoke(unittest.TestCase):
         with open(self.path, encoding="utf-8") as handle:
             self.assertEqual(json.load(handle)["rules"][0]["prompt"], "试跑")
 
+    def _multi_group_file(self):
+        data = copy.deepcopy(SMALL)
+        data["rules"] = [
+            {"name": "采集", "group": "collect", "when": {"source": "local", "types": ["a.*"]},
+             "to": "claude", "prompt": "采集"},
+            {"name": "发布", "group": "publish", "when": {"source": "local", "types": ["b.*"]},
+             "to": "claude", "prompt": "发布"},
+            {"name": "零散", "when": {"source": "local", "types": ["c.*"]},
+             "to": "claude", "prompt": "零散"},
+        ]
+        target = os.path.join(self.tmp.name, "saved-draft.json")
+        with open(target, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        return target, data
+
+    def test_group_tabs_are_visible_buttons_not_combo(self):
+        target, _ = self._multi_group_file()
+        self.editor.load_draft_file(target)
+        # 分页是真的标签：全部 + 三个 group，且每个都能被点
+        self.assertEqual(self.editor.group_tabs.count(), 4)
+        labels = [self.editor.group_tabs._buttons[i].text()
+                  for i in range(self.editor.group_tabs.count())]
+        self.assertEqual(labels, ["全部", "collect", "publish", "未分组"])
+        self.editor.group_tabs.setCurrentText("publish")
+        self.assertEqual(self.editor.current_page, "publish")
+        visible = [n["name"] for n in self.editor._view_graph()["nodes"]]
+        self.assertEqual(visible, ["发布"])
+        self.editor.group_tabs.setCurrentText("全部")
+        self.assertEqual(len(self.editor._view_graph()["nodes"]), 3)
+
+    def test_load_draft_file_into_separate_draft(self):
+        target, data = self._multi_group_file()
+        self.editor.load_draft_file(target)
+        self.assertEqual(self.editor.scope, "draft")
+        self.assertEqual(len(self.editor.graph["nodes"]), 3)
+        drafts = self.editor.workspaces["drafts"]
+        self.assertEqual(len(drafts), 1)
+        self.assertEqual(drafts[0]["sourceFile"], target)
+        self.assertEqual(len(drafts[0]["data"]["rules"]), 3)
+        self.assertIn("载入", self.editor.output.toPlainText())
+        # 源文件与正在使用的 rules.json 都没被改
+        with open(target, encoding="utf-8") as handle:
+            self.assertEqual(len(json.load(handle)["rules"]), 3)
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(len(json.load(handle)["rules"]), 1)
+
+    def test_same_file_reload_reuses_draft_and_remembers_recent(self):
+        target, _ = self._multi_group_file()
+        self.editor.load_draft_file(target)
+        self.assertEqual(len(self.editor.workspaces["drafts"]), 1)
+        self.assertEqual(self.editor.workspaces["recentFiles"], [os.path.abspath(target)])
+        # 改一下文件再载入：复用同一张草稿，内容刷新，不会越点越多
+        with open(target, encoding="utf-8") as handle:
+            data = json.load(handle)
+        data["rules"].append({"name": "新增一条", "group": "publish",
+                              "when": {"source": "local", "types": ["d.*"]}, "to": "claude"})
+        with open(target, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        self.editor.load_draft_file(target)
+        self.assertEqual(len(self.editor.workspaces["drafts"]), 1)
+        self.assertEqual(len(self.editor.graph["nodes"]), 4)
+        self.assertIn("已刷新", self.editor.output.toPlainText())
+
+    def test_failed_load_removes_stale_recent_entry(self):
+        target, _ = self._multi_group_file()
+        self.editor.load_draft_file(target)
+        os.remove(target)
+        self.editor.load_draft_file(target)
+        self.assertEqual(self.editor.workspaces["recentFiles"], [])
+        self.assertIn("读不到", self.editor.output.toPlainText())
+
+    def test_merge_dialog_choices_use_shared_key(self):
+        target, _ = self._multi_group_file()
+        self.editor.load_draft_file(target)
+        conflict = {"kind": "sources", "key": "local", "choice": "overwrite"}
+        self.assertEqual(ws.conflict_choice_key(conflict), "sources:local")
+
+    def test_merge_dialog_shows_rule_diffs_in_row(self):
+        draft = ws.new_draft(self.editor.original, "dev")
+        draft["data"]["rules"] = [
+            {"name": "试一下", "group": "ops", "prompt": "改过的提示词", "to": "claude"},
+        ]
+        _, report = ws.merge_draft(self.editor.original, draft)
+        dialog = editor_mod.MergeDialog(self.editor, report, [], [])
+        self.assertEqual(dialog.table.columnCount(), 4)
+        self.assertEqual(dialog.table.horizontalHeaderItem(2).text(),
+                         "关键差异（总规则 → 草稿）")
+        rows = [i for i, (c, _) in enumerate(dialog.combos) if c["kind"] == "rule"]
+        self.assertEqual(rows, [0], "值相同的定义不该占冲突行")
+        cell = dialog.table.cellWidget(rows[0], 2)
+        self.assertIsNotNone(cell)
+        self.assertIn("提示词", cell.text())
+        self.assertIn("试跑 → 改过的提示词", cell.text())
+        self.assertIn("分组", cell.text())
+        self.assertIn("提示词", cell.toolTip())
+        #  combo 挪到第 4 列，choices 键仍正确
+        self.assertEqual(list(dialog.choices()), ["rule:试一下"])
+        # 长差异不能压扁：行高要能容下折行后的文字
+        self.assertGreaterEqual(dialog.table.rowHeight(rows[0]),
+                                19 * len(cell.text().splitlines()) + 12)
+
+    def test_merge_dialog_row_height_fits_long_diffs(self):
+        report = {"conflicts": [{
+            "kind": "rule", "key": "长提示词", "choice": "skip",
+            "diff": [{"label": "提示词", "old": "旧" * 60, "new": "新" * 60},
+                     {"label": "触发", "old": "cron", "new": "event"},
+                     {"label": "分组", "old": "dev", "new": "ops"}],
+        }]}
+        dialog = editor_mod.MergeDialog(self.editor, report, [], [])
+        cell = dialog.table.cellWidget(0, 2)
+        self.assertGreater(dialog.table.rowHeight(0), 46)
+        self.assertEqual(cell.toolTip(), cell.text())
+        self.assertIn("提示词", cell.text())
+
+    def test_load_draft_file_rejects_bad_content(self):
+        bad = os.path.join(self.tmp.name, "bad.json")
+        with open(bad, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        self.editor.load_draft_file(bad)
+        self.assertIn("读不到", self.editor.output.toPlainText())
+        self.assertEqual(self.editor.scope, "master")
+        self.assertEqual(self.editor.workspaces["drafts"], [])
+
+        wrong = os.path.join(self.tmp.name, "wrong.json")
+        with open(wrong, "w", encoding="utf-8") as handle:
+            json.dump({"hello": "world"}, handle)
+        self.editor.load_draft_file(wrong)
+        self.assertIn("不像规则文件", self.editor.output.toPlainText())
+        self.assertEqual(self.editor.workspaces["drafts"], [])
+
 
 class FakeSaveAsDialog:
     getSaveFileName = staticmethod(lambda *args, **kwargs: (FakeSaveAsDialog.path, "JSON 文件 (*.json)"))

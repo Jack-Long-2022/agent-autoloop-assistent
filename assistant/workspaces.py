@@ -29,6 +29,7 @@ def empty_state() -> dict:
         "pageOrder": [],
         "lastPage": "",
         "drafts": [],
+        "recentFiles": [],
         "definitions": {kind: {} for kind in KINDS},
     }
 
@@ -42,6 +43,11 @@ def _normalize(state: dict) -> dict:
     base["lastPage"] = str(state.get("lastPage") or "")
     drafts = state.get("drafts")
     base["drafts"] = [d for d in drafts if isinstance(d, dict)] if isinstance(drafts, list) else []
+    recent = state.get("recentFiles")
+    base["recentFiles"] = dedupe(
+        [str(x) for x in recent if isinstance(x, str) and str(x).strip()],
+        key_of=lambda x: os.path.abspath(x),
+    )[:8] if isinstance(recent, list) else []
     definitions = state.get("definitions") or {}
     for kind in KINDS:
         value = definitions.get(kind)
@@ -57,6 +63,102 @@ def load(path: str | None = None) -> dict:
             return _normalize(json.load(handle))
     except (OSError, ValueError):
         return empty_state()
+
+
+def remember_recent_file(state: dict, path: str, limit: int = 8) -> list[str]:
+    """最近载入的草稿文件，绝对路径去重、最新的排最前，只留 limit 条。"""
+    target = os.path.abspath(path)
+    recent = [p for p in state.get("recentFiles", []) if os.path.abspath(p) != target]
+    recent.insert(0, target)
+    state["recentFiles"] = recent[:limit]
+    return state["recentFiles"]
+
+
+# 冲突行里要展示的关键字段，提示词排最前（用户最靠它判断覆盖还是改名）
+RULE_DIFF_FIELDS = ("prompt", "to", "when", "emits", "group", "tell", "channels",
+                    "skill", "cwd", "parallel", "maxActive")
+DIFF_LABELS = {
+    "prompt": "提示词", "to": "交给", "when": "触发", "emits": "发出",
+    "group": "分组", "tell": "反馈", "channels": "通道", "skill": "技能",
+    "cwd": "工作目录", "parallel": "并发", "maxActive": "最大活动",
+    "name": "名称", "worker": "Worker", "program": "程序", "command": "命令",
+}
+
+
+def _is_empty(value) -> bool:
+    return value is None or (isinstance(value, (str, list, dict, tuple)) and len(value) == 0)
+
+
+def _same_value(a, b) -> bool:
+    """空串/缺省/空 dict 都算一样，避免「一侧省写、一侧写空」变成假差异。"""
+    if _is_empty(a) and _is_empty(b):
+        return True
+    if isinstance(a, (dict, list)) or isinstance(b, (dict, list)):
+        return (json.dumps(a, sort_keys=True, ensure_ascii=False) ==
+                json.dumps(b, sort_keys=True, ensure_ascii=False))
+    return a == b
+
+
+def value_brief(value, max_chars: int = 110, max_lines: int = 3) -> str:
+    """把字段值压成冲突行里能一眼扫完的短文本；长提示词只取前几行。"""
+    if _is_empty(value):
+        return "（空）"
+    if isinstance(value, str):
+        lines = [line.strip() for line in value.splitlines() if line.strip()] or [value.strip()]
+        text = " / ".join(lines[:max_lines])
+        if len(lines) > max_lines:
+            text += f" …（共 {len(lines)} 行）"
+        return text[:max_chars] + ("…" if len(text) > max_chars else "")
+    if isinstance(value, (dict, list)):
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        return text[:max_chars] + ("…" if len(text) > max_chars else "")
+    return str(value)[:max_chars]
+
+
+def conflict_differences(old, new, is_rule: bool = False, limit: int = 5) -> list[dict]:
+    """两条同名规则/定义的字段差异，提示词优先，最多 limit 条。
+
+    返回 [{field, label, old, new}]，old=总规则现值，new=草稿里的值。
+    """
+    old = old if isinstance(old, dict) else {}
+    new = new if isinstance(new, dict) else {}
+    all_keys = set(old) | set(new)
+    if is_rule:
+        keys = [f for f in RULE_DIFF_FIELDS]
+        keys += sorted(k for k in all_keys if k not in keys and k != "name")
+    else:
+        keys = sorted(all_keys)
+    diffs = []
+    for key in keys:
+        if _same_value(old.get(key), new.get(key)):
+            continue
+        diffs.append({
+            "field": key,
+            "label": DIFF_LABELS.get(key, key),
+            "old": value_brief(old.get(key)),
+            "new": value_brief(new.get(key)),
+        })
+        if len(diffs) >= limit:
+            break
+    return diffs
+
+
+def format_conflict_diff(diffs: list[dict]) -> str:
+    """差异列表 → 冲突行里的一格文本：左总规则、右草稿。"""
+    if not diffs:
+        return "两份内容一致"
+    return "\n".join(f"{d['label']}：{d['old']} → {d['new']}" for d in diffs)
+
+
+def conflict_choice_key(conflict: dict) -> str:
+    """合并对话框和 merge_draft 必须用同一把钥匙拼 choices 的键。
+
+    历史 bug：界面拼 `sources:local`，后端读 `def:sources:local`，导致用户对
+    定义冲突选的覆盖/删除全部被当成 skip。集中在这里拼就不会再对不上。
+    """
+    kind = str(conflict.get("kind") or "")
+    key = str(conflict.get("key") or "")
+    return f"{kind}:{key}"
 
 
 def save(state: dict, path: str | None = None) -> str:
@@ -278,18 +380,33 @@ def merge_draft(master: dict, draft: dict, choices: dict | None = None) -> tuple
     }
     for kind in ("sources", "agents", "channels"):
         for key, value in ((draft.get("data") or {}).get(kind) or {}).items():
-            choice = str(choices.get(f"def:{kind}:{key}", "skip"))
+            conflict = {"kind": kind, "key": key, "choice": "skip"}
+            choice = str(choices.get(conflict_choice_key(conflict), "skip"))
+            master_value = (master.get(kind) or {}).get(key)
             if isinstance(value, dict) and value.get("__deleted__"):
                 if key in (master.get(kind) or {}):
-                    report["conflicts"].append({"kind": kind, "key": key, "choice": choice})
+                    report["conflicts"].append({
+                        "kind": kind, "key": key, "choice": "delete",
+                        "diff": [{"label": "总规则现值", "old": value_brief(master_value),
+                                  "new": "（草稿里已标记删除）"}]})
                     if choice == "delete":
                         result.setdefault(kind, {}).pop(key, None)
                         report["definitions_deleted"].setdefault(kind, []).append(key)
                 continue
+            if choice == "delete" and key in (master.get(kind) or {}):
+                result.setdefault(kind, {}).pop(key, None)
+                report["definitions_deleted"].setdefault(kind, []).append(key)
+                continue
             _merge_definition(result, report, kind, key, value, choice, key)
             if key in (master.get(kind) or {}) and choice == "skip":
-                report["conflicts"].append({"kind": kind, "key": key, "choice": choice})
+                diff = conflict_differences(master_value, value)
+                # 值一模一样的定义不用让用户拍板：skip 与 overwrite 结果相同
+                if diff:
+                    report["conflicts"].append({
+                        "kind": kind, "key": key, "choice": choice, "diff": diff})
 
+    master_rules = {str(r.get("name")): r for r in (master.get("rules") or [])
+                    if isinstance(r, dict)}
     existing_names = {str(r.get("name")) for r in result.get("rules", [])}
     for rule in (draft.get("data") or {}).get("rules", []):
         rule = copy.deepcopy(rule)
@@ -299,8 +416,12 @@ def merge_draft(master: dict, draft: dict, choices: dict | None = None) -> tuple
             existing_names.add(name)
             report["rules_added"].append(name)
             continue
-        report["conflicts"].append({"kind": "rule", "key": name})
-        choice = str(choices.get(f"rule:{name}", "skip"))
+        conflict = {
+            "kind": "rule", "key": name,
+            "diff": conflict_differences(master_rules.get(name), rule, is_rule=True),
+        }
+        report["conflicts"].append(conflict)
+        choice = str(choices.get(conflict_choice_key(conflict), "skip"))
         if choice == "overwrite":
             for index, old in enumerate(result.get("rules", [])):
                 if str(old.get("name")) == name:

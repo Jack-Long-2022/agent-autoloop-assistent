@@ -109,6 +109,89 @@ class WorkspacesTests(unittest.TestCase):
         self.assertEqual(report["rules_renamed"], ["甲 → 甲-草稿"])
         self.assertEqual(len(merged["rules"]), 3)
 
+    def test_same_group_different_names_are_appended(self):
+        """合并按规则名匹配，不按 group：同组不同名一律追加。"""
+        draft = ws.new_draft(self.master, "dev")
+        draft["data"]["rules"] = [
+            {"name": "甲", "group": "dev", "prompt": "新甲"},
+            {"name": "丙", "group": "dev", "prompt": "新的"},
+        ]
+        merged, report = ws.merge_draft(self.master, draft)
+        names = [r["name"] for r in merged["rules"]]
+        self.assertEqual(names.count("甲"), 1)  # 同名只留一份，默认跳过覆盖
+        self.assertEqual(names.count("丙"), 1)  # 不同名即使同 group 也追加
+        self.assertEqual(report["rules_added"], ["丙"])
+        self.assertEqual(report["rules_skipped"], ["甲"])
+
+    def test_conflict_differences_puts_prompt_first_and_skips_equal_fields(self):
+        old = {"name": "甲", "group": "dev", "to": "claude", "prompt": "旧提示词\n第二行"}
+        new = {"name": "甲", "group": "ops", "to": "claude",
+               "prompt": "新提示词\n第二行\n第三行\n第四行\n第五行"}
+        diffs = ws.conflict_differences(old, new, is_rule=True)
+        self.assertEqual(diffs[0]["field"], "prompt")
+        self.assertEqual(diffs[0]["old"], "旧提示词 / 第二行")
+        self.assertIn("共 5 行", diffs[0]["new"])
+        self.assertIn("group", [d["field"] for d in diffs])
+        self.assertNotIn("to", [d["field"] for d in diffs], "两边一样的字段不该出现")
+
+    def test_conflict_differences_treats_missing_as_empty_and_handles_dicts(self):
+        old = {"when": {"source": "local", "types": ["try.*"]}}
+        new = {"when": {"types": ["try.*"], "source": "local"}, "tell": ""}
+        self.assertEqual(ws.conflict_differences(old, new), [],
+                         "空值/键顺序不同不算差异")
+        short = ws.value_brief({"a": list(range(60))})
+        self.assertTrue(short.endswith("…"))
+        self.assertEqual(ws.format_conflict_diff([]), "两份内容一致")
+
+    def test_merge_report_conflicts_carry_rule_diffs(self):
+        draft = ws.new_draft(self.master, "dev")
+        draft["data"]["rules"] = [
+            {"name": "甲", "group": "ops", "prompt": "甲级新提示词", "to": "claude"},
+            {"name": "丙", "prompt": "全新的"},
+        ]
+        _, report = ws.merge_draft(self.master, draft)
+        conflict = next(c for c in report["conflicts"] if c["kind"] == "rule")
+        self.assertEqual(conflict["key"], "甲")
+        labels = [d["label"] for d in conflict["diff"]]
+        self.assertEqual(labels[0], "提示词")
+        self.assertIn("分组", labels)
+        self.assertIn("甲级新提示词", ws.format_conflict_diff(conflict["diff"]))
+        self.assertEqual(report["rules_added"], ["丙"])
+
+    def test_definition_conflict_choices_are_honored(self):
+        """界面拼的键和后端读的键必须一致，否则用户选的覆盖全被当成 skip。"""
+        draft = ws.new_draft(self.master, "dev")
+        draft["data"]["sources"]["local"] = {"name": "改名后的本机"}
+        key = ws.conflict_choice_key({"kind": "sources", "key": "local"})
+        self.assertEqual(key, "sources:local")
+        merged, report = ws.merge_draft(self.master, draft, {key: "overwrite"})
+        self.assertEqual(merged["sources"]["local"]["name"], "改名后的本机")
+        self.assertEqual(report["definitions_overwritten"]["sources"], ["local"])
+
+    def test_definition_delete_choice_removes_from_master(self):
+        draft = ws.new_draft(self.master, "dev")
+        draft["data"]["sources"]["local"] = {"name": "本来想删"}
+        merged, report = ws.merge_draft(
+            self.master, draft, {"sources:local": "delete"})
+        self.assertNotIn("local", merged["sources"])
+        self.assertEqual(report["definitions_deleted"]["sources"], ["local"])
+
+    def test_remember_recent_file_dedupes_and_caps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = ws.empty_state()
+            first = os.path.join(folder, "a.json")
+            second = os.path.join(folder, "b.json")
+            ws.remember_recent_file(state, first)
+            ws.remember_recent_file(state, second)
+            ws.remember_recent_file(state, first)
+            self.assertEqual(state["recentFiles"], [first, second])
+            for index in range(10):
+                ws.remember_recent_file(state, os.path.join(folder, f"f{index}.json"))
+            self.assertEqual(len(state["recentFiles"]), 8)
+            path = os.path.join(folder, "ws.json")
+            ws.save(state, path)
+            self.assertEqual(len(ws.load(path)["recentFiles"]), 8)
+
     def test_apply_language_and_path_fields(self):
         self.assertEqual(ws.apply_language("写测试", "中文"), "（请用中文回答）写测试")
         with tempfile.TemporaryDirectory() as folder:
