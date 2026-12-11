@@ -7,6 +7,8 @@
 # 3. 四类协议节点（定时 / 事件 / 采集转发 / 外部任务）只是新建时的模板，
 #    节点真正的类型由 when 决定，emits 单独作为一个输出口。
 import datetime
+
+from .palette import value as palette_value
 import fnmatch
 import json
 import os
@@ -22,9 +24,9 @@ KINDS = {
 
 # 触发类型（决定节点形状/颜色），与新建模板分开
 TRIGGERS = {
-    "cron": {"label": "定时触发", "color": "#8A5CF6", "icon": "⏱"},
-    "event": {"label": "事件触发", "color": "#0E7A5F", "icon": "⚡"},
-    "elsewhere": {"label": "外部任务", "color": "#B45F06", "icon": "↗"},
+    "cron": {"label": "定时触发", "color": palette_value("trigger.cron"), "icon": "⏱"},
+    "event": {"label": "事件触发", "color": palette_value("trigger.event"), "icon": "⚡"},
+    "elsewhere": {"label": "外部任务", "color": palette_value("trigger.elsewhere"), "icon": "↗"},
 }
 
 TELL_VALUES = {

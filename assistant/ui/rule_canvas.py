@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QGraphicsItem, QGraphicsObject, QGraphicsPathItem
                                QGraphicsScene, QGraphicsView, QListWidget, QListWidgetItem, QMenu)
 
 from .. import rule_graph as rg
+from ..palette import color as pc
 
 NODE_W, NODE_H = 268, 124
 PORT_R = 7
@@ -62,8 +63,8 @@ class NodeItem(QGraphicsObject):
         rect = QRectF(0, 0, NODE_W, NODE_H)
         path = QPainterPath()
         path.addRoundedRect(rect, 8, 8)
-        painter.setPen(QPen(QColor("#0067C0") if selected else QColor("#D8DCE3"), 2 if selected else 1))
-        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.setPen(QPen(pc("node.selected") if selected else pc("node.border"), 2 if selected else 1))
+        painter.setBrush(QBrush(pc("node.surface")))
         painter.drawPath(path)
         # 顶部色条：触发类型即颜色
         header = QPainterPath()
@@ -73,7 +74,7 @@ class NodeItem(QGraphicsObject):
         painter.setPen(Qt.NoPen)
         painter.drawPath(header)
         painter.setFont(self._title_font)
-        painter.setPen(QPen(QColor("#FFFFFF")))
+        painter.setPen(QPen(pc("node.header.text")))
         name = node["name"]
         painter.drawText(QRectF(10, 4, NODE_W - 78, 22), Qt.AlignVCenter | Qt.AlignLeft,
                          name if len(name) < 18 else name[:17] + "…")
@@ -82,24 +83,24 @@ class NodeItem(QGraphicsObject):
                          rg.TRIGGERS[node["trigger"]]["label"])
         # 正文：接什么 → 交给谁 → 发什么 → 并发徽标
         painter.setFont(self._font)
-        painter.setPen(QPen(QColor("#333333")))
+        painter.setPen(QPen(pc("node.text")))
         painter.drawText(QRectF(10, 36, NODE_W - 20, NODE_H - 44),
                          Qt.TextWordWrap | Qt.AlignTop, rg.describe_node(node))
         # 校验徽标
         errors = [i for i in self.issues if i["level"] == "error"]
         warns = [i for i in self.issues if i["level"] == "warn"]
         if errors or warns:
-            badge_color = QColor("#C4314B") if errors else QColor("#B45F06")
+            badge_color = pc("badge.error") if errors else pc("badge.warn")
             painter.setBrush(QBrush(badge_color))
             painter.setPen(Qt.NoPen)
             painter.drawEllipse(QRectF(NODE_W - 24, NODE_H - 24, 16, 16))
-            painter.setPen(QPen(QColor("#FFFFFF")))
+            painter.setPen(QPen(pc("node.header.text")))
             painter.setFont(QFont("Microsoft YaHei UI", 8))
             painter.drawText(QRectF(NODE_W - 24, NODE_H - 24, 16, 16), Qt.AlignCenter,
                              str(len(errors) + len(warns)))
         # 输入 / 输出端口
         for center in (QPointF(0, NODE_H / 2), QPointF(NODE_W, NODE_H / 2)):
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(pc("node.surface")))
             painter.setPen(QPen(color, 2))
             painter.drawEllipse(center, PORT_R, PORT_R)
 
@@ -138,7 +139,7 @@ class EdgeItem(QGraphicsItem):
 
     def paint(self, painter, option, widget=None):
         painter.setRenderHint(QPainter.Antialiasing)
-        color = QColor("#B45F06") if self.loop else QColor("#7A8699")
+        color = pc("edge.loop") if self.loop else pc("edge.normal")
         pen = QPen(color, 1.8)
         if self.loop:
             pen.setStyle(Qt.DashLine)
@@ -165,10 +166,10 @@ class EdgeItem(QGraphicsItem):
         text = self.label if len(self.label) < 22 else self.label[:21] + "…"
         width = min(painter.fontMetrics().horizontalAdvance(text) + 14, 190)
         box = QRectF(mid.x() - width / 2, mid.y() - 10, width, 18)
-        painter.setBrush(QBrush(QColor("#FFF6E8") if self.loop else QColor("#F2F5F9")))
-        painter.setPen(QPen(QColor("#E4D5BC") if self.loop else QColor("#DCE3EC")))
+        painter.setBrush(QBrush(pc("edge.label.bg.loop") if self.loop else pc("edge.label.bg")))
+        painter.setPen(QPen(pc("edge.label.border.loop") if self.loop else pc("edge.label.border")))
         painter.drawRoundedRect(box, 4, 4)
-        painter.setPen(QPen(QColor("#6B5535") if self.loop else QColor("#4A5568")))
+        painter.setPen(QPen(pc("edge.label.text.loop") if self.loop else pc("edge.label.text")))
         painter.setFont(self._font)
         painter.drawText(box, Qt.AlignCenter, text)
 
@@ -183,7 +184,7 @@ class RuleScene(QGraphicsScene):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setBackgroundBrush(QBrush(QColor("#F7F8FA")))
+        self.setBackgroundBrush(QBrush(pc("canvas.bg")))
         self.node_items = {}
         self.graph = None
         self._issues = []
@@ -265,7 +266,7 @@ class RuleScene(QGraphicsScene):
         if isinstance(item, NodeItem) and item.out_port_hit(item.mapFromScene(event.scenePos())):
             self._link_from = item
             self._link_line = QGraphicsPathItem()
-            self._link_line.setPen(QPen(QColor("#0067C0"), 2, Qt.DashLine))
+            self._link_line.setPen(QPen(pc("link.draft"), 2, Qt.DashLine))
             self._link_line.setZValue(5)
             self.addItem(self._link_line)
             self._update_link_line(event.scenePos())

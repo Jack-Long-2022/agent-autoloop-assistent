@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDial
 from qfluentwidgets import FluentIcon, LineEdit, Pivot, PrimaryPushButton, PushButton
 
 from .. import env, installer, jsonio, rule_graph as rg
+from ..palette import color as pc
 from .. import workspaces as ws
 from . import rule_forms
 from .definitions import DefinitionDrawer
@@ -41,14 +42,14 @@ class JsonHighlighter(QSyntaxHighlighter):
     def __init__(self, document):
         super().__init__(document)
         self.key_fmt = QTextCharFormat()
-        self.key_fmt.setForeground(QColor("#0067C0"))
+        self.key_fmt.setForeground(pc("source.key"))
         self.key_fmt.setFontWeight(QFont.Bold)
         self.str_fmt = QTextCharFormat()
-        self.str_fmt.setForeground(QColor("#0E7A5F"))
+        self.str_fmt.setForeground(pc("source.string"))
         self.num_fmt = QTextCharFormat()
-        self.num_fmt.setForeground(QColor("#B45F06"))
+        self.num_fmt.setForeground(pc("source.number"))
         self.lit_fmt = QTextCharFormat()
-        self.lit_fmt.setForeground(QColor("#8A5CF6"))
+        self.lit_fmt.setForeground(pc("source.literal"))
 
     def highlightBlock(self, text):
         for match in re.finditer(r'"(?:[^"\\]|\\.)*"', text):
@@ -68,14 +69,14 @@ class _LineNumbers(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(event.rect(), QColor("#F0F2F6"))
+        painter.fillRect(event.rect(), pc("source.gutter.bg"))
         block = self.editor.firstVisibleBlock()
         number = block.blockNumber()
         top = int(self.editor.blockBoundingGeometry(block).translated(self.editor.contentOffset()).top())
         bottom = top + int(self.editor.blockBoundingRect(block).height())
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
-                painter.setPen(QColor("#8A93A3"))
+                painter.setPen(pc("source.gutter.text"))
                 painter.drawText(0, top, self.width() - 8, self.editor.fontMetrics().height(),
                                  Qt.AlignRight, str(number + 1))
             block = block.next()
@@ -121,7 +122,7 @@ class JsonSourceEditor(QPlainTextEdit):
 
     def _highlight_current_line(self):
         selection = QTextEdit.ExtraSelection()
-        selection.format.setBackground(QColor("#EAF2FC"))
+        selection.format.setBackground(pc("source.current.line"))
         selection.format.setProperty(QTextFormat.FullWidthSelection, True)
         selection.cursor = self.textCursor()
         selection.cursor.clearSelection()
@@ -134,7 +135,7 @@ class JsonSourceEditor(QPlainTextEdit):
         if not block.isValid():
             return []
         selection = QTextEdit.ExtraSelection()
-        selection.format.setBackground(QColor("#FBE3E6"))
+        selection.format.setBackground(pc("source.error.line"))
         selection.format.setProperty(QTextFormat.FullWidthSelection, True)
         selection.cursor = QTextCursor(block)
         selection.cursor.select(QTextCursor.LineUnderCursor)
@@ -459,7 +460,9 @@ class GroupTabBar(QWidget):
         text = str(text)
         button = PushButton(text)
         button.setCheckable(True)
-        button.setMinimumWidth(56)
+        # 组名按实际字宽给足空间，别让「公众号文章」被裁成看不出含义的半截。
+        button.setMinimumWidth(max(56, button.fontMetrics().horizontalAdvance(text) + 20))
+        button.setToolTip(text)
         button.setProperty("role", "tab")
         self._group.addButton(button)
         self.layout().addWidget(button)
@@ -531,6 +534,7 @@ class RuleEditor(QWidget):
 
         # 第一行：模式 / 数据范围 / 组页 / 搜索 / 新建
         bar1 = QHBoxLayout()
+        bar1.setSpacing(8)
         self.pivot = Pivot(self)
         for key in MODE_KEYS:
             self.pivot.addItem(key, MODE_LABELS[key])
@@ -558,55 +562,57 @@ class RuleEditor(QWidget):
             action.triggered.connect(lambda _=False, k=kind: self.new_node(k))
         self.new_button.setMenu(menu)
         bar1.addWidget(self.new_button)
-        self.palette_toggle = PushButton("节点栏")
+        # 视图开关是低频动作，收进一个下拉，把宽度让给组页标签。
+        self.view_menu = QMenu(self)
+        self.palette_toggle = self.view_menu.addAction("节点栏")
         self.palette_toggle.setCheckable(True)
-        self.palette_toggle.clicked.connect(self._toggle_palette)
-        bar1.addWidget(self.palette_toggle)
-        self.inspector_toggle = PushButton("详情")
+        self.palette_toggle.triggered.connect(self._toggle_palette)
+        self.inspector_toggle = self.view_menu.addAction("详情")
         self.inspector_toggle.setCheckable(True)
-        self.inspector_toggle.clicked.connect(self._toggle_inspector)
-        bar1.addWidget(self.inspector_toggle)
-        fit = PushButton("适合画布")
-        fit.clicked.connect(self.fit_all)
-        bar1.addWidget(fit)
+        self.inspector_toggle.triggered.connect(self._toggle_inspector)
+        self.view_menu.addAction("适合画布", lambda: self.fit_all())
+        self.view_btn = PushButton("视图 ▾")
+        self.view_btn.setMenu(self.view_menu)
+        self.view_btn.setToolTip("节点栏 / 详情栏按需浮出，适合画布")
+        bar1.addWidget(self.view_btn)
         bar1.addStretch()
         root.addLayout(bar1)
 
-        # 第二行：高频动作直接露出，低频动作收进「更多」
+        # 第二行：只留高频动作；草稿 / 定义 / 历史等低频动作收进「操作 ▾」，避免一上来 21 个控件。
         bar2 = QHBoxLayout()
-        self.define_btn = PushButton("定义抽屉")
-        self.define_btn.clicked.connect(self.open_definitions)
-        bar2.addWidget(self.define_btn)
-        self.derive_btn = PushButton("派生画布")
-        self.derive_btn.clicked.connect(self.derive_current_group)
-        bar2.addWidget(self.derive_btn)
-        self.load_draft_btn = PushButton("载入草稿文件 ▾")
-        self.load_draft_btn.setToolTip(
-            "左键选一个之前另存出来的规则 json 作为独立草稿；"
-            "点右边箭头可直接打开最近载入过的文件。")
-        self.load_draft_btn.clicked.connect(self._open_recent_menu)
-        bar2.addWidget(self.load_draft_btn)
-        self.merge_btn = PushButton("合并草稿")
-        self.merge_btn.clicked.connect(lambda: self.merge_current_draft(False))
-        bar2.addWidget(self.merge_btn)
-        self.merge_restart_btn = PrimaryPushButton("合并并生效")
-        self.merge_restart_btn.clicked.connect(lambda: self.merge_current_draft(True))
-        bar2.addWidget(self.merge_restart_btn)
+        bar2.setSpacing(8)
         check = PushButton(FluentIcon.SEARCH, "校验")
         check.clicked.connect(self.check)
         bar2.addWidget(check)
         preview = PushButton("预演")
         preview.clicked.connect(self.open_preview)
         bar2.addWidget(preview)
-        more = QMenu()
-        more.addAction("askFirst", self.edit_askfirst)
-        more.addAction("版本历史", self.open_history)
-        more.addAction("载入样例", self.load_sample)
-        more.addAction("重读", self.load)
-        more_btn = PushButton("更多")
-        more_btn.setMenu(more)
-        bar2.addWidget(more_btn)
+
+        self.action_menu = QMenu(self)
+        self.draft_actions = {}
+        self.action_menu.addSection("草稿 / 定义")
+        for label, fn in (
+            ("定义抽屉", self.open_definitions),
+            ("派生画布", self.derive_current_group),
+            ("载入草稿文件 ▾", self._open_recent_menu),
+            ("合并草稿", lambda: self.merge_current_draft(False)),
+            ("合并并生效", lambda: self.merge_current_draft(True)),
+        ):
+            self.draft_actions[label] = self.action_menu.addAction(label, lambda f=fn: f())
+        self.action_menu.addSection("其它")
+        for label, fn in (
+            ("askFirst", self.edit_askfirst),
+            ("版本历史", self.open_history),
+            ("载入样例", self.load_sample),
+            ("重读", self.load),
+        ):
+            self.action_menu.addAction(label, lambda f=fn: f())
+        self.more_btn = PushButton("操作 ▾")
+        self.more_btn.setMenu(self.action_menu)
+        self.more_btn.setToolTip("草稿、定义、版本历史等低频动作都在这里")
+        bar2.addWidget(self.more_btn)
         bar2.addStretch()
+
         self.save_as_toggle = PushButton("另存")
         self.save_as_toggle.setCheckable(True)
         self.save_as_toggle.setToolTip(
@@ -995,7 +1001,7 @@ class RuleEditor(QWidget):
         self._update_status()
 
     def _open_recent_menu(self, _checked=False):
-        """载入按钮：优先弹最近文件菜单，没有记录时直接走文件选择框。"""
+        """「操作 ▾ → 载入草稿文件」：优先弹最近文件菜单，没有记录时直接走文件选择框。"""
         recent = [p for p in self.workspaces.get("recentFiles", [])
                   if isinstance(p, str) and p]
         menu = QMenu(self)
@@ -1009,7 +1015,7 @@ class RuleEditor(QWidget):
             menu.addSeparator()
         choose = menu.addAction("从磁盘选文件…")
         choose.triggered.connect(lambda _c=False: self.load_draft_file())
-        menu.exec(self.load_draft_btn.mapToGlobal(self.load_draft_btn.rect().bottomLeft()))
+        menu.exec(self.more_btn.mapToGlobal(self.more_btn.rect().bottomLeft()))
 
     def load_draft_file(self, path=None):
         """载入一份已有的规则 json 作为独立草稿编辑，不碰正在使用的 rules.json。
@@ -1186,14 +1192,14 @@ class RuleEditor(QWidget):
 
     def _show_issues(self, issues):
         self.issues.setRowCount(len(issues))
-        colors = {"error": QColor("#FBE3E6"), "warn": QColor("#FFF3DF"),
-                  "info": QColor("#EAF2FC")}
+        colors = {"error": pc("issue.error"), "warn": pc("issue.warn"),
+                  "info": pc("issue.info")}
         for row, issue in enumerate(issues):
             values = [issue["level"], issue["name"], issue["field"],
                       issue["message"], issue.get("fix", "")]
             for col, text in enumerate(values):
                 item = QTableWidgetItem(text)
-                item.setBackground(colors.get(issue["level"], QColor("#FFFFFF")))
+                item.setBackground(colors.get(issue["level"], pc("issue.default")))
                 self.issues.setItem(row, col, item)
         self.issues.resizeRowsToContents()
 
@@ -1423,6 +1429,37 @@ class RuleEditor(QWidget):
         self.output.setPlainText("源码已应用到画布；连线按新的 emits / when 重算过了。")
 
     # —— 保存 / 历史 ——
+    def _guard(self, widgets, fn, on_done=None):
+        """按动作粒度锁住入口，完成/失败都恢复；widgets 可以是 QAction 或按钮。
+
+        不做全局 busy 计数：事实流刷新很频繁，全局计数会闪烁。
+        """
+        widgets = [w for w in widgets if w is not None]
+        labels = [(w, w.text()) for w in widgets]
+        for w in widgets:
+            w.setEnabled(False)
+            w.setText(w.text() + "…")
+
+        def restore():
+            for w, label in labels:
+                try:
+                    w.setEnabled(True)
+                    w.setText(label)
+                except RuntimeError:  # 表格刷新可能已经把控件删了
+                    pass
+
+        def done(result):
+            restore()
+            if on_done:
+                on_done(result)
+
+        def failed(message):
+            restore()
+            self.output.appendPlainText(f"没做成：{message}")
+            self.window.flash(f"没做成：{message}")
+
+        self.window.in_background(fn, on_done=done, on_error=failed)
+
     def save(self, and_restart=True):
         if getattr(self, "save_as_toggle", None) is not None and self.save_as_toggle.isChecked():
             self.save_as()
@@ -1461,8 +1498,9 @@ class RuleEditor(QWidget):
             rg.save_layout(self.rules_path, self.graph)
         text = jsonio.dump(data)
         self.output.setPlainText("保存中（自动备份 → 写盘 → 引擎 check）…")
-        self.window.in_background(lambda: installer.save_rules_text(text),
-                                  on_done=lambda pair: self._on_saved(pair, data, and_restart))
+        self._guard([self.save_button, self.save_only_btn],
+                    lambda: installer.save_rules_text(text),
+                    on_done=lambda pair: self._on_saved(pair, data, and_restart))
 
     def save_as(self):
         """另存副本：校验后写到用户选的文件，不碰 rules.json，也不重启中台。"""
@@ -1537,6 +1575,7 @@ class RuleEditor(QWidget):
             self.window.flash("规则已生效", 8)
 
     def merge_current_draft(self, and_restart=False):
+        action = getattr(self, "draft_actions", {}).get("合并并生效" if and_restart else "合并草稿")
         draft = self._active_draft()
         if not draft:
             self.output.setPlainText("当前没有可合并的工作草稿。先「派生画布」或「新建」。")
@@ -1584,7 +1623,7 @@ class RuleEditor(QWidget):
             if and_restart:
                 self._restart()
 
-        self.window.in_background(lambda: installer.save_rules_text(text), on_done=done)
+        self._guard([action], lambda: installer.save_rules_text(text), on_done=done)
 
     def open_history(self):
         dialog = HistoryDialog(self, self.rules_path)

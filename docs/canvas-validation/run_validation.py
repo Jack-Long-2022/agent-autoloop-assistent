@@ -145,7 +145,7 @@ class Validation:
         text = ed.status_label.text()
         actual = (f"模式数={ed.stack.count()}；scope={ed.scope}；只读={ed.readonly}；"
                   f"状态={text}")
-        ok = ed.stack.count() == 3 and ed.scope == "master" and ed.readonly and "已生效" in text
+        ok = ed.stack.count() == 3 and ed.scope == "master" and not ed.readonly and "已生效" in text
         return actual, "PASS" if ok else "FAIL"
 
     def case_a02(self):
@@ -343,7 +343,8 @@ class Validation:
         conflict = make_node(7, "试一下", ["article.new"])  # 与总规则同名才构成冲突
         draft["data"]["rules"].append(conflict)
         draft["data"]["agents"]["workbuddy"] = {"name": "改过的", "worker": "x"}
-        choices = {"rule:试一下": "skip", "def:agents:workbuddy": "overwrite"}
+        choices = {"rule:试一下": "skip",
+                   ws.conflict_choice_key({"kind": "agents", "key": "workbuddy"}): "overwrite"}
         merged, report = ws.merge_draft(master, draft, choices)
         actual = (f"新增={report['rules_added']}；跳过={report['rules_skipped']}；"
                   f"覆盖定义={report['definitions_overwritten']}")
@@ -467,8 +468,8 @@ class Validation:
 
     def run(self):
         cases = [
-            ("A01", "A", "三模式入口与总规则只读", "打开规则页，看模式与当前范围",
-             "画布/源码/导入三模式；总规则只读且显示已生效", self.case_a01),
+            ("A01", "A", "三模式入口与总规则可编辑", "打开规则页，看模式与当前范围",
+             "画布/源码/导入三模式；总规则可编辑且显示已生效", self.case_a01),
             ("A02", "A", "正常处理：建文章新增规则", "派生草稿→加事件节点→选 workbuddy cwd 指向真实目录",
              "草稿可编辑，规则含 workbuddy + 真实目录 + article.new", self.case_a02),
             ("A03", "A", "正常规则校验通过", "对草稿跑本地校验",

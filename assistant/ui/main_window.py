@@ -10,6 +10,13 @@ from . import dashboard, desk, idea, inbox, keys, rule_editor, setup
 from .threads import ChannelWorker, StreamWorker
 
 
+def _set_role(label, role):
+    """QSS 动态属性改了要重新 polish 才生效；状态栏连接态用红绿灰语义色。"""
+    label.setProperty("role", role)
+    label.style().unpolish(label)
+    label.style().polish(label)
+
+
 class TabStrip(QWidget):
     """Pivot + QStackedWidget 的外壳，保留 QTabWidget 的 count/indexOf/tabText/setCurrentIndex 接口，
     让已有页面和截图脚本不用改调用方式。"""
@@ -72,6 +79,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("agent-autoloop 助手")
         self.resize(1150, 760)
+        self.setMinimumSize(960, 640)  # 再窄两行工具栏就挤成不可读
         self.jobs = {}
         self._job = 0
 
@@ -94,7 +102,7 @@ class MainWindow(QMainWindow):
             (self.inbox, "收件箱", FluentIcon.MAIL),
             (self.idea, "想法", FluentIcon.BOOK_SHELF),
             (self.rules, "规则", FluentIcon.DOCUMENT),
-            (self.keys, "密钥", FluentIcon.SETTING),
+            (self.keys, "密钥", FluentIcon.CERTIFICATE),
             (self.desk, "命令台", FluentIcon.COMMAND_PROMPT),
             (self.setup, "设置", FluentIcon.SETTING),
         ]:
@@ -104,6 +112,7 @@ class MainWindow(QMainWindow):
         self.status = QStatusBar()
         self.setStatusBar(self.status)
         self.conn_label = QLabel("连接中…")
+        _set_role(self.conn_label, "idle")
         self.status.addWidget(self.conn_label)
 
         self._done.connect(self._dispatch)
@@ -121,6 +130,7 @@ class MainWindow(QMainWindow):
 
         if not self.config.get("owner"):
             self.conn_label.setText("config.json 里没有 owner 密钥——去「设置」体检")
+            _set_role(self.conn_label, "bad")
         else:
             self.in_background(self.refresh_state)
         self.start_channel()
@@ -172,6 +182,7 @@ class MainWindow(QMainWindow):
         self.state = state
         self.set_conn(True)
         self.conn_label.setText(f"已连接 · 事实序号 {state.get('seq', '')}")
+        _set_role(self.conn_label, "ok")
         self.dashboard.refresh(state)
         self.inbox.refresh_recent(state)
         self.idea.refresh_candidates(state)
@@ -181,6 +192,7 @@ class MainWindow(QMainWindow):
     def set_conn(self, ok):
         if not ok:
             self.conn_label.setText("连不上中台，重连中…（去「设置」体检或重启）")
+            _set_role(self.conn_label, "bad")
 
     # —— 通道身份 ——
     def channel_key(self):

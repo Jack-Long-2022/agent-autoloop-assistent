@@ -3,10 +3,25 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject
+from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QLineEdit, QListView,
+                               QPlainTextEdit, QSpinBox, QTableView, QTextEdit, QTreeView)
 from qfluentwidgets import Theme, setTheme
 
 from assistant.ui.main_window import MainWindow
+
+# Qt 的 QSS 不支持 :focus 伪状态（实测写了不生效），改用动态属性把焦点态交给 QSS。
+_FOCUSABLE = (QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit,
+              QTableView, QTreeView, QListView)
+
+
+class FocusIndicator(QObject):
+    def eventFilter(self, obj, event):
+        if isinstance(obj, _FOCUSABLE) and event.type() in (QEvent.FocusIn, QEvent.FocusOut):
+            obj.setProperty("focused", "true" if event.type() == QEvent.FocusIn else "false")
+            obj.style().unpolish(obj)
+            obj.style().polish(obj)
+        return False
 
 
 def main():
@@ -17,6 +32,7 @@ def main():
     theme = Path(__file__).resolve().parent / "theme.qss"
     if theme.exists():
         app.setStyleSheet(theme.read_text(encoding="utf-8"))
+    app.installEventFilter(FocusIndicator(app))
     window = MainWindow()
     window.setObjectName("app")
     window.show()

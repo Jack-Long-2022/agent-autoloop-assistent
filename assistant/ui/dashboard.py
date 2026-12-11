@@ -155,7 +155,7 @@ class Dashboard(QWidget):
             live = run.get("state") in ("queued", "claimed", "unknown")
             stop = PushButton("停")
             stop.setEnabled(live)
-            stop.clicked.connect(lambda _=False, run_id=run.get("id"): self.stop_run(run_id))
+            stop.clicked.connect(lambda _=False, run_id=run.get("id"), b=stop: self.stop_run(run_id, b))
             view = PushButton("看规则")
             view.clicked.connect(lambda _=False, name=run.get("rule", ""):
                                  self.goto_rule(name))
@@ -185,13 +185,15 @@ class Dashboard(QWidget):
         box.setContentsMargins(4, 2, 4, 2)
         name = line.get("name", "")
         run = PrimaryPushButton(FluentIcon.PLAY, "跑一轮")
-        run.clicked.connect(lambda _=False, name=name: self.rule_action(name, "run"))
+        run.clicked.connect(lambda _=False, name=name, b=run: self.rule_action(name, "run", b))
         box.addWidget(run)
         pause_or_resume = PushButton(FluentIcon.PLAY, "恢复") if line.get("paused") else PushButton(FluentIcon.PAUSE, "暂停")
         if line.get("paused"):
-            pause_or_resume.clicked.connect(lambda _=False, name=name: self.rule_action(name, "resume"))
+            pause_or_resume.clicked.connect(lambda _=False, name=name, b=pause_or_resume:
+                                            self.rule_action(name, "resume", b))
         else:
-            pause_or_resume.clicked.connect(lambda _=False, name=name: self.pause_with_reason(name))
+            pause_or_resume.clicked.connect(lambda _=False, name=name, b=pause_or_resume:
+                                            self.pause_with_reason(name, b))
         view = PushButton("看规则")
         view.clicked.connect(lambda _=False, name=name: self.goto_rule(name))
         box.addWidget(view)
@@ -202,7 +204,7 @@ class Dashboard(QWidget):
         if name and hasattr(self.window, "focus_rule"):
             self.window.focus_rule(name)
 
-    def pause_with_reason(self, name):
+    def pause_with_reason(self, name, button=None):
         """暂停时填原因和自动恢复时间（引擎支持 reason / until）。"""
         dialog = PauseDialog(self, name)
         if not dialog.exec():
@@ -213,23 +215,50 @@ class Dashboard(QWidget):
         def do():
             return window.hub.rule_action(window.config["owner"], name, "pause", payload)
 
-        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
+        self._guard(button, do, on_done=lambda _: window.in_background(window.refresh_state))
 
-    def rule_action(self, name, action):
+    def _guard(self, button, fn, on_done=None):
+        """点一下就锁住按钮并显示处理中，完成/失败都恢复（参照收件箱的按下态做法）。
+
+        只在动作粒度上做，不做全局 busy 计数：事实流刷新很频繁，全局计数会闪烁。
+        """
+        window = self.window
+        label = button.text() if button is not None else ""
+        if button is not None:
+            button.setEnabled(False)
+            button.setText("处理中…")
+
+        def restore():
+            if button is not None:
+                button.setEnabled(True)
+                button.setText(label)
+
+        def done(result):
+            restore()
+            if on_done:
+                on_done(result)
+
+        def failed(message):
+            restore()
+            window.flash(f"没做成：{message}")
+
+        window.in_background(fn, on_done=done, on_error=failed)
+
+    def rule_action(self, name, action, button=None):
         window = self.window
 
         def do():
             return window.hub.rule_action(window.config["owner"], name, action, {})
 
-        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
+        self._guard(button, do, on_done=lambda _: window.in_background(window.refresh_state))
 
-    def stop_run(self, run_id):
+    def stop_run(self, run_id, button=None):
         window = self.window
 
         def do():
             return window.hub.stop_run(window.config["owner"], run_id)
 
-        window.in_background(do, on_done=lambda _: window.in_background(window.refresh_state))
+        self._guard(button, do, on_done=lambda _: window.in_background(window.refresh_state))
 
     def on_run_clicked(self, row, _col):
         item = self.runs_table.item(row, 0)

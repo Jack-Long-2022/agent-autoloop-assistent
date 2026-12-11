@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "name": "autoloop-assistant canvas palette",
+    "description": "画布/源码编辑器自绘部分的色值单一真相源。QSS 控件语义色仍由 pyside6-taste/tokens/fluent.json 生成 theme.qss；这里只管 QPainter 自绘与 QTextCharFormat，项目可整个文件夹拷走独立运行，不依赖用户级 skill 目录。",
+    "rule": "不要在 widget 代码里写 #RRGGBB 字面量，统一用 palette.value()/palette.color()。"
+  },
+  "colors": {
+    "trigger.cron": "#8A5CF6",
+    "trigger.event": "#0E7A5F",
+    "trigger.elsewhere": "#B45F06",
+    "canvas.bg": "#F7F8FA",
+    "node.surface": "#FFFFFF",
+    "node.border": "#D8DCE3",
+    "node.selected": "#0067C0",
+    "node.text": "#333333",
+    "node.header.text": "#FFFFFF",
+    "badge.error": "#C4314B",
+    "badge.warn": "#B45F06",
+    "edge.loop": "#B45F06",
+    "edge.normal": "#7A8699",
+    "edge.label.bg.loop": "#FFF6E8",
+    "edge.label.bg": "#F2F5F9",
+    "edge.label.border.loop": "#E4D5BC",
+    "edge.label.border": "#DCE3EC",
+    "edge.label.text.loop": "#6B5535",
+    "edge.label.text": "#4A5568",
+    "link.draft": "#0067C0",
+    "source.key": "#0067C0",
+    "source.string": "#0E7A5F",
+    "source.number": "#B45F06",
+    "source.literal": "#8A5CF6",
+    "source.gutter.bg": "#F0F2F6",
+    "source.gutter.text": "#8A93A3",
+    "source.current.line": "#EAF2FC",
+    "source.error.line": "#FBE3E6",
+    "issue.error": "#FBE3E6",
+    "issue.warn": "#FFF3DF",
+    "issue.info": "#EAF2FC",
+    "issue.default": "#FFFFFF"
+  }
+}
