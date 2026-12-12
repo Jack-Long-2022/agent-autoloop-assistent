@@ -2,11 +2,14 @@
 # 用法：python tests/manual_shot.py [tab序号…]（默认 0-6 全部；保存到桌面）
 import sys
 import os
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+THEME = Path(__file__).resolve().parents[1] / "theme.qss"
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+from qfluentwidgets import Theme, setTheme
 
 from assistant.ui.main_window import MainWindow
 
@@ -16,8 +19,8 @@ OUT = os.path.join(os.path.expanduser("~"), "Desktop")
 def main():
     wanted = [int(a) for a in sys.argv[1:]] or list(range(7))
     app = QApplication(sys.argv)
-    app.setStyleSheet("QWidget { font-size: 13px; } "
-                      "QPlainTextEdit { font-family: Consolas, 'Courier New', monospace; }")
+    setTheme(Theme.LIGHT)
+    app.setStyleSheet(THEME.read_text(encoding="utf-8") if THEME.exists() else "")
     window = MainWindow()
     window.show()
     queue = list(wanted)

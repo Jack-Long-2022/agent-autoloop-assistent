@@ -3,8 +3,9 @@ import datetime
 import uuid
 
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import (QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCompleter, QFormLayout, QHBoxLayout, QLabel,
+                               QPlainTextEdit, QVBoxLayout, QWidget)
+from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton
 
 from .. import cli
 
@@ -23,28 +24,28 @@ class Idea(QWidget):
         layout.addWidget(QLabel("发一条想法给中台（类型和对象必填；对象同一件事用同一个，后续并进同一事项）"))
         self.settings = QSettings("agent-autoloop", "assistant")
         form = QFormLayout()
-        self.type_input = QLineEdit()
+        self.type_input = LineEdit()
         self.type_input.setPlaceholderText("比如 try.idea（候选来自规则的匹配模式，把 * 换成你的词）")
         self.type_input.setCompleter(QCompleter([], self))
         form.addRow("类型", self.type_input)
-        self.subject_input = QLineEdit(self.next_subject())
+        self.subject_input = LineEdit()
+        self.subject_input.setText(self.next_subject())
         form.addRow("对象", self.subject_input)
-        self.summary_input = QLineEdit()
+        self.summary_input = LineEdit()
         self.summary_input.setPlaceholderText("比如：登录页加图形验证码")
         form.addRow("一句话", self.summary_input)
         self.detail_input = QPlainTextEdit()
         self.detail_input.setFixedHeight(88)
         form.addRow("详情（可选）", self.detail_input)
-        self.link_input = QLineEdit()
+        self.link_input = LineEdit()
         self.link_input.setPlaceholderText("https://…")
         form.addRow("链接（可选）", self.link_input)
         layout.addLayout(form)
 
         actions = QHBoxLayout()
-        dry = QPushButton("预演")
+        dry = PushButton(FluentIcon.SEARCH, "预演")
         dry.clicked.connect(lambda: self.submit(True))
-        send = QPushButton("发出")
-        send.setStyleSheet("font-weight:600;")
+        send = PrimaryPushButton(FluentIcon.SEND, "发出")
         send.clicked.connect(lambda: self.submit(False))
         actions.addWidget(dry)
         actions.addWidget(send)

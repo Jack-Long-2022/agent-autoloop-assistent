@@ -108,6 +108,36 @@ class RuleConfig(unittest.TestCase):
         self.assertIn("已恢复原文件", message)
         self.assertEqual(jsonio.load(self.current), CURRENT)
 
+    def test_conflict_detection_and_overwrite(self):
+        with patch.object(rule_config.cli, "capture", return_value=(0, "ok", "")):
+            rule_config.import_rule_file(self.custom, self.current)
+        self.assertEqual(rule_config.detect_conflicts(self.custom, self.current),
+                         ["自定义试跑", "自定义定时"])
+        changed = jsonio.load(self.custom)
+        changed["rules"][0]["prompt"] = "改过的提示词"
+        with open(self.custom, "w", encoding="utf-8") as handle:
+            handle.write(jsonio.dump(changed))
+        with patch.object(rule_config.cli, "capture", return_value=(0, "ok", "")):
+            ok, message = rule_config.import_rule_file(self.custom, self.current,
+                                                       conflict="overwrite")
+        self.assertTrue(ok, message)
+        self.assertIn("覆盖", message)
+        rules = jsonio.load(self.current)["rules"]
+        self.assertEqual(len(rules), 3)
+        self.assertEqual(next(r for r in rules if r["name"] == "自定义试跑")["prompt"],
+                         "改过的提示词")
+
+    def test_conflict_rename(self):
+        with patch.object(rule_config.cli, "capture", return_value=(0, "ok", "")):
+            rule_config.import_rule_file(self.custom, self.current)
+            ok, message = rule_config.import_rule_file(self.custom, self.current,
+                                                       conflict="rename")
+        self.assertTrue(ok, message)
+        self.assertIn("改名", message)
+        names = [r["name"] for r in jsonio.load(self.current)["rules"]]
+        self.assertIn("自定义试跑-2", names)
+        self.assertIn("自定义定时-2", names)
+
     def test_invalid_file_does_not_touch_current(self):
         with open(self.custom, "w", encoding="utf-8") as handle:
             handle.write("[]")

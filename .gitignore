@@ -234,3 +234,6 @@ rules.json
 Thumbs.db
 .idea/
 .vscode/
+
+# 本地工作记忆（不进公共仓库）
+.workbuddy/

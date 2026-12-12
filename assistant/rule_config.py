@@ -105,8 +105,26 @@ def preview(data, event=None):
     return matched, "\n".join(lines)
 
 
-def import_rule_file(path, rules_path=None, check=True):
-    """把文件里的规则并进当前 rules.json：先备份、再写盘、再跑 check，不过就恢复。"""
+def detect_conflicts(path, rules_path=None):
+    """返回导入文件里跟当前 rules.json 同名的规则名，供 UI 弹冲突选择。"""
+    rules_path = rules_path or env.rules_file()
+    ok, _, data = validate_rule_file(path)
+    if not ok:
+        return []
+    try:
+        current = jsonio.load(rules_path)
+    except (OSError, ValueError):
+        return []
+    existing = {rule.get("name") for rule in (current.get("rules") or [])
+                if isinstance(rule, dict)}
+    return [rule["name"] for rule in data["rules"] if rule["name"] in existing]
+
+
+def import_rule_file(path, rules_path=None, check=True, conflict="skip"):
+    """把文件里的规则并进当前 rules.json：先备份、再写盘、再跑 check，不过就恢复。
+
+    conflict: skip 同名跳过（默认，保持旧行为）/ overwrite 同名覆盖 / rename 同名自动改名。
+    """
     rules_path = rules_path or env.rules_file()
     ok, message, data = validate_rule_file(path)
     if not ok:
@@ -122,15 +140,34 @@ def import_rule_file(path, rules_path=None, check=True):
         return False, "当前 rules.json 的 rules 不是数组，没写入"
 
     existing = {rule.get("name") for rule in current["rules"] if isinstance(rule, dict)}
-    added, skipped = [], []
+    added, skipped, overwritten, renamed = [], [], [], []
     for rule in data["rules"]:
-        if rule["name"] in existing:
-            skipped.append(rule["name"])
+        name = rule["name"]
+        if name not in existing:
+            current["rules"].append(rule)
+            existing.add(name)
+            added.append(name)
             continue
-        current["rules"].append(rule)
-        existing.add(rule["name"])
-        added.append(rule["name"])
-    if not added:
+        if conflict == "overwrite":
+            for i, old in enumerate(current["rules"]):
+                if isinstance(old, dict) and old.get("name") == name:
+                    current["rules"][i] = rule
+                    break
+            overwritten.append(name)
+        elif conflict == "rename":
+            suffix = 2
+            while f"{name}-{suffix}" in existing:
+                suffix += 1
+            new_name = f"{name}-{suffix}"
+            clone = dict(rule)
+            clone["name"] = new_name
+            current["rules"].append(clone)
+            existing.add(new_name)
+            added.append(new_name)
+            renamed.append(f"{name}→{new_name}")
+        else:
+            skipped.append(name)
+    if not (added or overwritten):
         return False, "没有新规则可加入（都已存在或文件里没有规则），没写入"
 
     backup = jsonio.save_with_backup(rules_path, current)
@@ -143,7 +180,11 @@ def import_rule_file(path, rules_path=None, check=True):
         if code != 0:
             shutil.copy2(backup, rules_path)
             return False, f"check 没过，已恢复原文件：\n{out}{err}"
-    note = f"已加入 {len(added)} 条规则：{'、'.join(added)}"
+    note = f"已加入 {len(added)} 条规则：{'、'.join(added) if added else '无'}"
     if skipped:
         note += f"；同名跳过 {len(skipped)} 条：{'、'.join(skipped)}"
+    if overwritten:
+        note += f"；同名覆盖 {len(overwritten)} 条：{'、'.join(overwritten)}"
+    if renamed:
+        note += f"；自动改名：{'、'.join(renamed)}"
     return True, f"{note}。备份 {os.path.basename(backup)}。重启中台后生效。"

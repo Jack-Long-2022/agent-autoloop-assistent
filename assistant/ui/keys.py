@@ -1,8 +1,9 @@
 # 密钥管家：四类访问密钥的增删查，全走官方 CLI（key list / key new / key remove）。
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
-                               QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
+                               QLabel, QMessageBox,
                                QTableWidgetItem, QVBoxLayout, QWidget)
+from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton, TableWidget
 
 from .. import cli
 
@@ -15,15 +16,16 @@ class Keys(QWidget):
         self.window = window
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("访问密钥（secrets.env 和外部系统凭据不在这里，改那些用命令行；新发的密钥只显示这一次，存好）"))
-        self.table = QTableWidget(0, 4)
+        self.table = TableWidget()
+        self.table.setColumnCount(4)
         self.table.setHorizontalHeaderLabels(["种类", "名字", "创建时间", ""])
-        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.setEditTriggers(TableWidget.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         layout.addWidget(self.table)
         actions = QHBoxLayout()
-        refresh = QPushButton("刷新")
+        refresh = PushButton(FluentIcon.BRUSH, "刷新")
         refresh.clicked.connect(self.refresh)
-        new_key = QPushButton("新发一把")
+        new_key = PrimaryPushButton(FluentIcon.ADD, "新发一把")
         new_key.clicked.connect(self.new_key)
         actions.addWidget(refresh)
         actions.addWidget(new_key)
@@ -50,7 +52,7 @@ class Keys(QWidget):
             for row, values in enumerate(rows):
                 for col, text in enumerate(values):
                     self.table.setItem(row, col, QTableWidgetItem(text))
-                remove = QPushButton("作废")
+                remove = PushButton(FluentIcon.DELETE, "作废")
                 remove.clicked.connect(lambda _=False, kind=values[0], name=values[1]: self.remove(kind, name))
                 self.table.setCellWidget(row, 3, remove)
 
@@ -62,7 +64,7 @@ class Keys(QWidget):
         form = QFormLayout(dialog)
         kind = QComboBox()
         kind.addItems(KINDS)
-        name = QLineEdit()
+        name = LineEdit()
         name.setPlaceholderText("小写字母、数字、连字符，比如 gitee2")
         form.addRow("种类", kind)
         form.addRow("名字", name)
@@ -85,10 +87,10 @@ class Keys(QWidget):
         dialog = QDialog(self)
         dialog.setWindowTitle(f"新密钥 {kind}:{name}")
         form = QFormLayout(dialog)
-        box = QLineEdit(key)
+        box = LineEdit(key)
         box.setReadOnly(True)
         form.addRow("只显示这一次，存好：", box)
-        copy = QPushButton("复制")
+        copy = PushButton(FluentIcon.COPY, "复制")
         def do_copy():
             QGuiApplication.clipboard().setText(key)
             copy.setText("已复制")

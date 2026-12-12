@@ -1,0 +1,2836 @@
+{
+  "environment": {
+    "python": "3.11.2",
+    "target_dir": "C:\\Users\\Administrator/.agent-autoloop\\worker\\wechat-article",
+    "hub": {
+      "/healthz": "{\"ok\":true,\"commit\":\"56400e60cc8bc76b145eea35957654b48100ed9d\"}",
+      "/v1/state": {
+        "seq": 20563,
+        "now": "2026-12-11T13:50:57.957Z",
+        "timezone": "Asia/Shanghai",
+        "spending": {
+          "today": {
+            "rounds": 441,
+            "tokens": 0,
+            "cached": 0,
+            "cost": 0,
+            "missingTokens": 441,
+            "missingCost": 441
+          },
+          "week": {
+            "rounds": 663,
+            "tokens": 2156745,
+            "cached": 1370304,
+            "cost": 4.397361,
+            "missingTokens": 646,
+            "missingCost": 649
+          }
+        },
+        "totals": {
+          "running": 0,
+          "queued": 0,
+          "retrying": 0,
+          "unknown": 0,
+          "done": 1345,
+          "doneToday": 441,
+          "nothing": 26,
+          "usage": {
+            "input": 6762895,
+            "output": 71546,
+            "cost": 13.605616000000001
+          },
+          "attention": 1
+        },
+        "cards": [
+          {
+            "id": 93,
+            "version": 1,
+            "ref": null,
+            "kind": "ask",
+            "state": "open",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": null,
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-10T13:09:37.398Z",
+            "decidedAt": null,
+            "closedAt": null,
+            "tags": [],
+            "lane": "",
+            "about": ""
+          }
+        ],
+        "recentCards": [
+          {
+            "id": 95,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "接单程序没连上",
+            "text": "hjh202302112258 已经 378 分钟没连上中台，有 1 件任务在排队或在跑（请看一眼那台电脑是不是关机、休眠或断网了）。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "连上了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-11T12:29:15.833Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-11T12:29:15.979Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 94,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "接单程序没连上",
+            "text": "hjh202302112258 已经 493 分钟没连上中台，有 1 件任务在排队或在跑（请看一眼那台电脑是不是关机、休眠或断网了）。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "连上了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-11T00:09:12.715Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-11T00:09:13.070Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 92,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "Gitee 巡检",
+            "text": "规则「Gitee 巡检」不在了（删掉或改名了），排着的这一轮不再派发。还要做的话重新触发这件事。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": "本人",
+            "result": "1",
+            "link": null,
+            "rule": "Gitee 巡检",
+            "createdAt": "2026-12-09T13:14:41.349Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T13:17:31.632Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 91,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "rules.json 写错了，还在用旧规则",
+            "text": "rules.json 有问题：\n不是 JSON：Unexpected token ']', ...\"},\n    \n  ],\n  \"else\"... is not valid JSON",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "改好了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-09T13:14:38.684Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T13:14:41.349Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 90,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "rules.json 写错了，还在用旧规则",
+            "text": "rules.json 有问题：\n规则「Gitee 巡检」的 to 不是已登记的 Agent：gitee-watcher\n规则「Gitee 巡检」的 skill 和 prompt 至少写一个\n规则「Gitee 巡检」的 emits 的 source 不是已登记的来源：gitee\n规则「Gitee 新动态」的 when 的 source 不是已登记的来源：gitee\n规则「邮箱采集」的 to 不是已登记的 Agent：mail-watcher\n规则「邮箱采集」的 skill 和 prompt 至少写一个\n规则「邮箱采集」的 emits 的 source 不是已登记的来源：mail\n规则「邮箱每日总结」的 when 的 source 不是已登记的来源：mail\n规则「163邮箱未读盘点」的 to 不是已登记的 Agent：mail-unread-watcher\n规则「163邮箱未读盘点」的 skill 和 prompt 至少写一个\n规则「163邮箱未读盘点」的 emits 的 source 不是已登记的来源：mail\n规则「163邮箱未读整理」的 when 的 source 不是已登记的来源：mail\n规则「飞书自检·全链路」的 to 不是已登记的 Agent：selfcheck",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "改好了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-09T13:14:16.039Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T13:14:41.349Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 89,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "rules.json 写错了，还在用旧规则",
+            "text": "rules.json 有问题：\n规则「Gitee 巡检」的 to 不是已登记的 Agent：gitee-watcher\n规则「Gitee 巡检」的 skill 和 prompt 至少写一个\n规则「Gitee 巡检」的 emits 的 source 不是已登记的来源：gitee\n规则「Gitee 新动态」的 when 的 source 不是已登记的来源：gitee\n规则「邮箱采集」的 to 不是已登记的 Agent：mail-watcher\n规则「邮箱采集」的 skill 和 prompt 至少写一个\n规则「邮箱采集」的 emits 的 source 不是已登记的来源：mail\n规则「邮箱每日总结」的 when 的 source 不是已登记的来源：mail\n规则「163邮箱未读盘点」的 emits 的 source 不是已登记的来源：mail\n规则「163邮箱未读整理」的 when 的 source 不是已登记的来源：mail",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "改好了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-09T13:14:05.452Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T13:14:41.349Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 88,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "rules.json 写错了，还在用旧规则",
+            "text": "rules.json 有问题：\n规则「Gitee 巡检」的 emits 的 source 不是已登记的来源：gitee\n规则「Gitee 新动态」的 when 的 source 不是已登记的来源：gitee\n规则「邮箱采集」的 emits 的 source 不是已登记的来源：mail\n规则「邮箱每日总结」的 when 的 source 不是已登记的来源：mail\n规则「163邮箱未读盘点」的 emits 的 source 不是已登记的来源：mail\n规则「163邮箱未读整理」的 when 的 source 不是已登记的来源：mail",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "改好了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-09T13:13:39.326Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T13:14:41.349Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 87,
+            "version": 1,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "邮箱每日总结",
+            "text": "网易邮箱 2026-12-09 每日总结：今日 1 封新邮件，是博世的 LONG Zhijian 发来一个 app.paseo.sh 邀请链接，看过了，没有要你处理的。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": null,
+            "link": null,
+            "rule": "邮箱每日总结",
+            "createdAt": "2026-12-09T12:17:47.919Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T12:17:47.919Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 86,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "接单程序没连上",
+            "text": "hjh202302112258 已经 1289 分钟没连上中台，有 4 件任务在排队或在跑（请看一眼那台电脑是不是关机、休眠或断网了）。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "连上了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-09T12:15:36.743Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-09T12:15:36.892Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 85,
+            "version": 1,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "邮箱每日总结",
+            "text": "今日 1 封，其中 0 封要你处理",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": null,
+            "link": null,
+            "rule": "邮箱每日总结",
+            "createdAt": "2026-12-08T00:31:00.991Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-08T00:31:00.991Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 84,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "投资播客日报",
+            "text": "连续 3 次自动处理没跑完（卡在：没留下结果），08:35 会自动再试。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "后来跑成了",
+            "link": null,
+            "rule": "投资播客日报",
+            "createdAt": "2026-12-08T00:15:18.027Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-08T06:16:31.627Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 83,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "接单程序没连上",
+            "text": "hjh202302112258 已经 374 分钟没连上中台，有 1 件任务在排队或在跑（请看一眼那台电脑是不是关机、休眠或断网了）。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "连上了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-07T21:35:14.703Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-07T21:35:14.885Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 82,
+            "version": 2,
+            "ref": null,
+            "kind": "ask",
+            "state": "closed",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": "本人",
+            "result": "done",
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-07T00:29:43.394Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-07T00:31:59.495Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 81,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "接单程序没连上",
+            "text": "hjh202302112258 已经 414 分钟没连上中台，有 1 件任务在排队或在跑（请看一眼那台电脑是不是关机、休眠或断网了）。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "连上了",
+            "link": null,
+            "rule": null,
+            "createdAt": "2026-12-06T23:44:34.594Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-06T23:44:34.757Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 80,
+            "version": 2,
+            "ref": null,
+            "kind": "ask",
+            "state": "closed",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": "本人",
+            "result": "图形工具验收完成，收尾结案",
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-06T15:38:00.932Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-06T15:40:37.267Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 79,
+            "version": 3,
+            "ref": null,
+            "kind": "ask",
+            "state": "done",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": 0,
+            "answer": null,
+            "by": "webui",
+            "result": "你选了蓝色，试跑通过",
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-06T13:53:37.137Z",
+            "decidedAt": "2026-12-06T14:12:10.914Z",
+            "closedAt": "2026-12-06T14:12:32.982Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 78,
+            "version": 3,
+            "ref": null,
+            "kind": "ask",
+            "state": "done",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": 0,
+            "answer": null,
+            "by": "webui",
+            "result": "你选了蓝色，试跑通过",
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-06T13:41:42.023Z",
+            "decidedAt": "2026-12-06T13:48:18.342Z",
+            "closedAt": "2026-12-06T13:48:47.269Z",
+            "tags": [],
+            "lane": "",
+            "about": "试跑规则：answers 为空时问此问题；有回答时写结论「你选了某某，试跑通过」即可，无需其他动作。"
+          },
+          {
+            "id": 77,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "Gitee 巡检",
+            "text": "连续 3 次自动处理没跑完（卡在：… 轮询没跑成：URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>（完整原因：agent-autoloop why 804）），16:40 会自动再试。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": "webui",
+            "result": "已处理",
+            "link": null,
+            "rule": "Gitee 巡检",
+            "createdAt": "2026-12-06T08:20:10.576Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-06T14:12:21.549Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 76,
+            "version": 3,
+            "ref": null,
+            "kind": "ask",
+            "state": "done",
+            "title": "试跑：选一个颜色",
+            "text": "这是一次试跑，选哪个都行。",
+            "options": [
+              "蓝色",
+              "绿色"
+            ],
+            "recommend": null,
+            "choice": 0,
+            "answer": null,
+            "by": "本人",
+            "result": "answers 里本人选了蓝色，试跑收尾。",
+            "link": null,
+            "rule": "试一下",
+            "createdAt": "2026-12-06T06:50:36.505Z",
+            "decidedAt": "2026-12-06T06:50:56.175Z",
+            "closedAt": "2026-12-06T06:51:11.693Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          },
+          {
+            "id": 75,
+            "version": 2,
+            "ref": null,
+            "kind": "notice",
+            "state": "closed",
+            "title": "Gitee 巡检",
+            "text": "连续 3 次自动处理没跑完（卡在：… 轮询没跑成：URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>（完整原因：agent-autoloop why 792）），15:05 会自动再试。",
+            "options": [],
+            "recommend": null,
+            "choice": null,
+            "answer": null,
+            "by": null,
+            "result": "后来跑成了",
+            "link": null,
+            "rule": "Gitee 巡检",
+            "createdAt": "2026-12-06T06:45:15.619Z",
+            "decidedAt": null,
+            "closedAt": "2026-12-06T07:05:17.780Z",
+            "tags": [],
+            "lane": "",
+            "about": ""
+          }
+        ],
+        "timers": [],
+        "sources": [
+          {
+            "id": "local",
+            "name": "本机",
+            "events": 14
+          },
+          {
+            "id": "feishu-command",
+            "name": "飞书命令",
+            "events": 14
+          },
+          {
+            "id": "wechat-article",
+            "name": "公众号文章目录",
+            "events": 4
+          },
+          {
+            "id": "schedule",
+            "name": "定时",
+            "events": 1355
+          }
+        ],
+        "lines": [
+          {
+            "id": "试一下",
+            "name": "试一下",
+            "group": "试一下",
+            "tags": [],
+            "agent": "claude",
+            "source": "local",
+            "types": [
+              "try.*"
+            ],
+            "every": null,
+            "next": null,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 14,
+              "doneToday": 0,
+              "nothing": 0,
+              "usage": {
+                "input": 1361091,
+                "output": 8179,
+                "cost": 2.689861
+              }
+            },
+            "paused": null,
+            "skippedAt": null
+          },
+          {
+            "id": "公众号文章·目录采集",
+            "name": "公众号文章·目录采集",
+            "group": "wechat-article-collect",
+            "tags": [],
+            "agent": "wechat-collector",
+            "source": "schedule",
+            "types": [],
+            "every": "*/1 * * * *",
+            "next": "2026-12-11T13:51:00.000Z",
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 552,
+              "doneToday": 441,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "paused": null,
+            "skippedAt": null
+          },
+          {
+            "id": "公众号文章·处理发布",
+            "name": "公众号文章·处理发布",
+            "group": "wechat-article-publish",
+            "tags": [],
+            "agent": "workbuddy",
+            "source": "wechat-article",
+            "types": [
+              "article.new",
+              "article.invalid"
+            ],
+            "every": null,
+            "next": null,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 0,
+              "doneToday": 0,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "paused": null,
+            "skippedAt": null
+          }
+        ],
+        "pauses": [
+          {
+            "name": "Gitee 巡检",
+            "by": "owner",
+            "reason": "",
+            "since": "2026-12-06T08:23:51.812Z",
+            "until": null,
+            "skipped": {
+              "count": 0,
+              "events": []
+            }
+          }
+        ],
+        "skipped": [
+          {
+            "id": 867,
+            "source": "wechat-article",
+            "type": "article.new",
+            "subject": "article-d41799f79b03fe80272b",
+            "summary": "�˵�����֤��B",
+            "receivedAt": "2026-12-10T14:08:54.271Z",
+            "rules": [
+              "公众号文章·处理发布"
+            ]
+          },
+          {
+            "id": 866,
+            "source": "wechat-article",
+            "type": "article.new",
+            "subject": "article-ee49b22d45c52088515d",
+            "summary": "�˵�����֤��A",
+            "receivedAt": "2026-12-10T14:08:54.271Z",
+            "rules": [
+              "公众号文章·处理发布"
+            ]
+          },
+          {
+            "id": 865,
+            "source": "wechat-article",
+            "type": "article.invalid",
+            "subject": "article-79db8f44c5f6dca92923",
+            "summary": "���Ĳ��� 20 ��",
+            "receivedAt": "2026-12-10T14:08:54.271Z",
+            "rules": [
+              "公众号文章·处理发布"
+            ]
+          },
+          {
+            "id": 864,
+            "source": "wechat-article",
+            "type": "article.invalid",
+            "subject": "article-192e5df726351777affc",
+            "summary": "���������ֽڣ��������²ݸ�",
+            "receivedAt": "2026-12-10T14:08:54.271Z",
+            "rules": [
+              "公众号文章·处理发布"
+            ]
+          }
+        ],
+        "elsewhere": [],
+        "agents": [
+          {
+            "id": "claude",
+            "name": "Claude Code",
+            "use": "claude",
+            "worker": "hjh202302112258",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 29,
+              "doneToday": 0,
+              "nothing": 15,
+              "usage": {
+                "input": 6762895,
+                "output": 71546,
+                "cost": 13.605616000000001
+              }
+            },
+            "limited": null
+          },
+          {
+            "id": "workbuddy",
+            "name": "CodeBuddy 命令行",
+            "use": "command",
+            "worker": "hjh202302112258",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 15,
+              "doneToday": 0,
+              "nothing": 11,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "limited": null
+          },
+          {
+            "id": "codex",
+            "name": "Codex",
+            "use": "codex",
+            "worker": "hjh202302112258",
+            "program": "C:/Users/Administrator/AppData/Local/OpenAI/Codex/bin/f71a721e0e6193a9/codex.exe",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 0,
+              "doneToday": 0,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "limited": null
+          },
+          {
+            "id": "zcode",
+            "name": "Z Code",
+            "use": "zcode",
+            "worker": "hjh202302112258",
+            "program": "C:/Users/Administrator/.agent-autoloop/bin/zcode.cmd",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 0,
+              "doneToday": 0,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "limited": null
+          },
+          {
+            "id": "dsh",
+            "name": "DSH NEXT",
+            "use": "dsh",
+            "worker": "hjh202302112258",
+            "program": "C:/Users/Administrator/.agent-autoloop/bin/dsh.cmd",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 0,
+              "doneToday": 0,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "limited": null
+          },
+          {
+            "id": "wechat-collector",
+            "name": "公众号文章目录采集器",
+            "use": "command",
+            "worker": "hjh202302112258",
+            "seenAt": "2026-12-11T13:50:00.187Z",
+            "online": true,
+            "totals": {
+              "running": 0,
+              "queued": 0,
+              "retrying": 0,
+              "unknown": 0,
+              "done": 552,
+              "doneToday": 441,
+              "nothing": 0,
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cost": 0
+              }
+            },
+            "limited": null
+          }
+        ],
+        "channels": [
+          {
+            "id": "desktop",
+            "name": "桌面通知",
+            "seenAt": "2026-12-11T13:50:16.652Z",
+            "online": true
+          },
+          {
+            "id": "feishu",
+            "name": "飞书",
+            "seenAt": "2026-12-11T13:50:16.739Z",
+            "online": true
+          },
+          {
+            "id": "assistant",
+            "name": "助手",
+            "seenAt": "2026-12-11T13:47:35.493Z",
+            "online": false
+          }
+        ],
+        "runs": [
+          {
+            "id": 1375,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:50:00.001Z",
+            "claimedAt": "2026-12-11T13:50:00.107Z",
+            "finishedAt": "2026-12-11T13:50:01.198Z",
+            "notBefore": "2026-12-11T13:50:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1374,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:49:00.001Z",
+            "claimedAt": "2026-12-11T13:49:00.070Z",
+            "finishedAt": "2026-12-11T13:49:01.172Z",
+            "notBefore": "2026-12-11T13:49:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1373,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:48:00.000Z",
+            "claimedAt": "2026-12-11T13:48:00.070Z",
+            "finishedAt": "2026-12-11T13:48:01.157Z",
+            "notBefore": "2026-12-11T13:48:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1372,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:47:00.001Z",
+            "claimedAt": "2026-12-11T13:47:00.073Z",
+            "finishedAt": "2026-12-11T13:47:01.171Z",
+            "notBefore": "2026-12-11T13:47:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1371,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:46:00.000Z",
+            "claimedAt": "2026-12-11T13:46:00.080Z",
+            "finishedAt": "2026-12-11T13:46:01.187Z",
+            "notBefore": "2026-12-11T13:46:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1370,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:45:00.003Z",
+            "claimedAt": "2026-12-11T13:45:00.159Z",
+            "finishedAt": "2026-12-11T13:45:01.324Z",
+            "notBefore": "2026-12-11T13:45:00.003Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1369,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:44:00.007Z",
+            "claimedAt": "2026-12-11T13:44:00.083Z",
+            "finishedAt": "2026-12-11T13:44:01.183Z",
+            "notBefore": "2026-12-11T13:44:00.007Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1368,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:43:00.001Z",
+            "claimedAt": "2026-12-11T13:43:00.087Z",
+            "finishedAt": "2026-12-11T13:43:01.190Z",
+            "notBefore": "2026-12-11T13:43:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1367,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:42:00.000Z",
+            "claimedAt": "2026-12-11T13:42:00.078Z",
+            "finishedAt": "2026-12-11T13:42:01.180Z",
+            "notBefore": "2026-12-11T13:42:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1366,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:41:00.001Z",
+            "claimedAt": "2026-12-11T13:41:00.084Z",
+            "finishedAt": "2026-12-11T13:41:01.188Z",
+            "notBefore": "2026-12-11T13:41:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1365,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:40:00.000Z",
+            "claimedAt": "2026-12-11T13:40:00.080Z",
+            "finishedAt": "2026-12-11T13:40:01.180Z",
+            "notBefore": "2026-12-11T13:40:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1364,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:39:00.000Z",
+            "claimedAt": "2026-12-11T13:39:00.080Z",
+            "finishedAt": "2026-12-11T13:39:01.180Z",
+            "notBefore": "2026-12-11T13:39:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1363,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:38:00.001Z",
+            "claimedAt": "2026-12-11T13:38:00.081Z",
+            "finishedAt": "2026-12-11T13:38:01.174Z",
+            "notBefore": "2026-12-11T13:38:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1362,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:37:00.001Z",
+            "claimedAt": "2026-12-11T13:37:00.073Z",
+            "finishedAt": "2026-12-11T13:37:01.158Z",
+            "notBefore": "2026-12-11T13:37:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1361,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:36:00.000Z",
+            "claimedAt": "2026-12-11T13:36:00.070Z",
+            "finishedAt": "2026-12-11T13:36:01.157Z",
+            "notBefore": "2026-12-11T13:36:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1360,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:35:00.000Z",
+            "claimedAt": "2026-12-11T13:35:00.070Z",
+            "finishedAt": "2026-12-11T13:35:01.155Z",
+            "notBefore": "2026-12-11T13:35:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1359,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:34:00.001Z",
+            "claimedAt": "2026-12-11T13:34:00.070Z",
+            "finishedAt": "2026-12-11T13:34:01.157Z",
+            "notBefore": "2026-12-11T13:34:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1358,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:33:00.001Z",
+            "claimedAt": "2026-12-11T13:33:00.073Z",
+            "finishedAt": "2026-12-11T13:33:01.284Z",
+            "notBefore": "2026-12-11T13:33:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1357,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:32:00.001Z",
+            "claimedAt": "2026-12-11T13:32:00.139Z",
+            "finishedAt": "2026-12-11T13:32:01.229Z",
+            "notBefore": "2026-12-11T13:32:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1356,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:31:00.001Z",
+            "claimedAt": "2026-12-11T13:31:00.072Z",
+            "finishedAt": "2026-12-11T13:31:01.160Z",
+            "notBefore": "2026-12-11T13:31:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1355,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:30:00.000Z",
+            "claimedAt": "2026-12-11T13:30:00.073Z",
+            "finishedAt": "2026-12-11T13:30:01.160Z",
+            "notBefore": "2026-12-11T13:30:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1354,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:29:00.001Z",
+            "claimedAt": "2026-12-11T13:29:00.077Z",
+            "finishedAt": "2026-12-11T13:29:01.177Z",
+            "notBefore": "2026-12-11T13:29:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1353,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:28:00.000Z",
+            "claimedAt": "2026-12-11T13:28:00.078Z",
+            "finishedAt": "2026-12-11T13:28:01.183Z",
+            "notBefore": "2026-12-11T13:28:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1352,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:27:00.001Z",
+            "claimedAt": "2026-12-11T13:27:00.078Z",
+            "finishedAt": "2026-12-11T13:27:01.179Z",
+            "notBefore": "2026-12-11T13:27:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1351,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:26:00.000Z",
+            "claimedAt": "2026-12-11T13:26:00.073Z",
+            "finishedAt": "2026-12-11T13:26:01.173Z",
+            "notBefore": "2026-12-11T13:26:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1350,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:25:00.000Z",
+            "claimedAt": "2026-12-11T13:25:00.070Z",
+            "finishedAt": "2026-12-11T13:25:01.158Z",
+            "notBefore": "2026-12-11T13:25:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1349,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:24:00.001Z",
+            "claimedAt": "2026-12-11T13:24:00.072Z",
+            "finishedAt": "2026-12-11T13:24:01.284Z",
+            "notBefore": "2026-12-11T13:24:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1348,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:23:00.001Z",
+            "claimedAt": "2026-12-11T13:23:00.078Z",
+            "finishedAt": "2026-12-11T13:23:01.180Z",
+            "notBefore": "2026-12-11T13:23:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1347,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:22:00.000Z",
+            "claimedAt": "2026-12-11T13:22:00.131Z",
+            "finishedAt": "2026-12-11T13:22:01.232Z",
+            "notBefore": "2026-12-11T13:22:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1346,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:21:00.000Z",
+            "claimedAt": "2026-12-11T13:21:00.080Z",
+            "finishedAt": "2026-12-11T13:21:01.186Z",
+            "notBefore": "2026-12-11T13:21:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1345,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:20:00.000Z",
+            "claimedAt": "2026-12-11T13:20:00.080Z",
+            "finishedAt": "2026-12-11T13:20:01.182Z",
+            "notBefore": "2026-12-11T13:20:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1344,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:19:00.001Z",
+            "claimedAt": "2026-12-11T13:19:00.073Z",
+            "finishedAt": "2026-12-11T13:19:01.160Z",
+            "notBefore": "2026-12-11T13:19:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1343,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:18:00.001Z",
+            "claimedAt": "2026-12-11T13:18:00.083Z",
+            "finishedAt": "2026-12-11T13:18:01.183Z",
+            "notBefore": "2026-12-11T13:18:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1342,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:17:00.001Z",
+            "claimedAt": "2026-12-11T13:17:00.078Z",
+            "finishedAt": "2026-12-11T13:17:01.180Z",
+            "notBefore": "2026-12-11T13:17:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1341,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:16:00.001Z",
+            "claimedAt": "2026-12-11T13:16:00.081Z",
+            "finishedAt": "2026-12-11T13:16:01.178Z",
+            "notBefore": "2026-12-11T13:16:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1340,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:15:00.001Z",
+            "claimedAt": "2026-12-11T13:15:00.081Z",
+            "finishedAt": "2026-12-11T13:15:01.184Z",
+            "notBefore": "2026-12-11T13:15:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1339,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:14:00.001Z",
+            "claimedAt": "2026-12-11T13:14:00.080Z",
+            "finishedAt": "2026-12-11T13:14:01.186Z",
+            "notBefore": "2026-12-11T13:14:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1338,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:13:00.000Z",
+            "claimedAt": "2026-12-11T13:13:00.079Z",
+            "finishedAt": "2026-12-11T13:13:01.184Z",
+            "notBefore": "2026-12-11T13:13:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1337,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:12:00.000Z",
+            "claimedAt": "2026-12-11T13:12:00.074Z",
+            "finishedAt": "2026-12-11T13:12:01.189Z",
+            "notBefore": "2026-12-11T13:12:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1336,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:11:00.000Z",
+            "claimedAt": "2026-12-11T13:11:00.077Z",
+            "finishedAt": "2026-12-11T13:11:01.175Z",
+            "notBefore": "2026-12-11T13:11:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1335,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:10:00.001Z",
+            "claimedAt": "2026-12-11T13:10:00.078Z",
+            "finishedAt": "2026-12-11T13:10:01.186Z",
+            "notBefore": "2026-12-11T13:10:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1334,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:09:00.000Z",
+            "claimedAt": "2026-12-11T13:09:00.081Z",
+            "finishedAt": "2026-12-11T13:09:01.185Z",
+            "notBefore": "2026-12-11T13:09:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1333,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:08:00.001Z",
+            "claimedAt": "2026-12-11T13:08:00.080Z",
+            "finishedAt": "2026-12-11T13:08:01.181Z",
+            "notBefore": "2026-12-11T13:08:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1332,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:07:00.001Z",
+            "claimedAt": "2026-12-11T13:07:00.075Z",
+            "finishedAt": "2026-12-11T13:07:01.183Z",
+            "notBefore": "2026-12-11T13:07:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1331,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:06:00.000Z",
+            "claimedAt": "2026-12-11T13:06:00.080Z",
+            "finishedAt": "2026-12-11T13:06:01.189Z",
+            "notBefore": "2026-12-11T13:06:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1330,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:05:00.000Z",
+            "claimedAt": "2026-12-11T13:05:00.082Z",
+            "finishedAt": "2026-12-11T13:05:01.273Z",
+            "notBefore": "2026-12-11T13:05:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1329,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:04:00.001Z",
+            "claimedAt": "2026-12-11T13:04:00.080Z",
+            "finishedAt": "2026-12-11T13:04:01.193Z",
+            "notBefore": "2026-12-11T13:04:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1328,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:03:00.001Z",
+            "claimedAt": "2026-12-11T13:03:00.083Z",
+            "finishedAt": "2026-12-11T13:03:01.192Z",
+            "notBefore": "2026-12-11T13:03:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1327,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:02:00.000Z",
+            "claimedAt": "2026-12-11T13:02:00.079Z",
+            "finishedAt": "2026-12-11T13:02:01.191Z",
+            "notBefore": "2026-12-11T13:02:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1326,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:01:00.000Z",
+            "claimedAt": "2026-12-11T13:01:00.079Z",
+            "finishedAt": "2026-12-11T13:01:01.190Z",
+            "notBefore": "2026-12-11T13:01:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1325,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T13:00:00.001Z",
+            "claimedAt": "2026-12-11T13:00:00.072Z",
+            "finishedAt": "2026-12-11T13:00:01.165Z",
+            "notBefore": "2026-12-11T13:00:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1324,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:59:00.000Z",
+            "claimedAt": "2026-12-11T12:59:00.072Z",
+            "finishedAt": "2026-12-11T12:59:01.161Z",
+            "notBefore": "2026-12-11T12:59:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1323,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:58:35.623Z",
+            "claimedAt": "2026-12-11T12:58:35.976Z",
+            "finishedAt": "2026-12-11T12:58:38.224Z",
+            "notBefore": "2026-12-11T12:58:35.623Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1322,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:53:00.001Z",
+            "claimedAt": "2026-12-11T12:53:00.083Z",
+            "finishedAt": "2026-12-11T12:53:01.187Z",
+            "notBefore": "2026-12-11T12:53:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1321,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:52:00.000Z",
+            "claimedAt": "2026-12-11T12:52:00.079Z",
+            "finishedAt": "2026-12-11T12:52:01.185Z",
+            "notBefore": "2026-12-11T12:52:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1320,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:51:00.000Z",
+            "claimedAt": "2026-12-11T12:51:00.079Z",
+            "finishedAt": "2026-12-11T12:51:01.183Z",
+            "notBefore": "2026-12-11T12:51:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1319,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:50:00.000Z",
+            "claimedAt": "2026-12-11T12:50:00.079Z",
+            "finishedAt": "2026-12-11T12:50:01.187Z",
+            "notBefore": "2026-12-11T12:50:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1318,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:49:00.001Z",
+            "claimedAt": "2026-12-11T12:49:00.085Z",
+            "finishedAt": "2026-12-11T12:49:01.197Z",
+            "notBefore": "2026-12-11T12:49:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1317,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:48:00.001Z",
+            "claimedAt": "2026-12-11T12:48:00.080Z",
+            "finishedAt": "2026-12-11T12:48:01.184Z",
+            "notBefore": "2026-12-11T12:48:00.001Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          },
+          {
+            "id": 1316,
+            "rule": "公众号文章·目录采集",
+            "tags": [],
+            "agent": "wechat-collector",
+            "state": "done",
+            "attempts": 0,
+            "createdAt": "2026-12-11T12:47:00.000Z",
+            "claimedAt": "2026-12-11T12:47:00.079Z",
+            "finishedAt": "2026-12-11T12:47:01.187Z",
+            "notBefore": "2026-12-11T12:47:00.000Z",
+            "summary": "û�¿�����ɨ�� 0 ���ļ���û����������",
+            "error": "",
+            "link": "",
+            "session": null,
+            "usage": null,
+            "stopping": false,
+            "manual": false,
+            "events": [
+              {
+                "source": "schedule",
+                "type": "schedule.tick",
+                "subject": "",
+                "summary": "",
+                "link": ""
+              }
+            ]
+          }
+        ],
+        "hasMore": true,
+        "nextBefore": 1316,
+        "unrouted": [
+          {
+            "source": "webui-test",
+            "key": "webui-08-1796565787671",
+            "type": "try.08-check",
+            "subject": "key-08",
+            "summary": "08 票验收：新密钥发事件",
+            "detail": "",
+            "link": "",
+            "hops": 0,
+            "routed": "[]",
+            "sent": 1,
+            "received_at": "2026-12-06T14:03:07.674Z",
+            "id": 846
+          }
+        ]
+      }
+    },
+    "baseline_rules": [
+      "试一下",
+      "公众号文章·目录采集",
+      "公众号文章·处理发布"
+    ]
+  },
+  "cases": [
+    {
+      "id": "A01",
+      "layer": "A",
+      "scenario": "三模式入口与总规则可编辑",
+      "steps": "打开规则页，看模式与当前范围",
+      "expected": "画布/源码/导入三模式；总规则可编辑且显示已生效",
+      "actual": "模式数=3；scope=master；只读=False；状态=总规则（可编辑） · 当前页：全部 · 3 个节点 · 1 条连线 · ⚠ 1 条发出的事件没人接 · 已生效",
+      "status": "PASS"
+    },
+    {
+      "id": "A02",
+      "layer": "A",
+      "scenario": "正常处理：建文章新增规则",
+      "steps": "派生草稿→加事件节点→选 workbuddy cwd 指向真实目录",
+      "expected": "草稿可编辑，规则含 workbuddy + 真实目录 + article.new",
+      "actual": "scope=draft，只读=False，节点=1；to=workbuddy，cwd=C:\\Users\\Administrator/.agent-autoloop\\worker\\wechat-article，types=['article.new']",
+      "status": "PASS"
+    },
+    {
+      "id": "A03",
+      "layer": "A",
+      "scenario": "正常规则校验通过",
+      "steps": "对草稿跑本地校验",
+      "expected": "0 个 error",
+      "actual": "错误=0，警告=1；发出的 article.publish-request 没有任何规则接",
+      "status": "PASS"
+    },
+    {
+      "id": "A04",
+      "layer": "A",
+      "scenario": "事件链预演",
+      "steps": "预演 article.new",
+      "expected": "命中识别节点并顺 emits 到发布节点",
+      "actual": "命中 2 跳：文章·新增识别 → 文章·发布草稿箱",
+      "status": "PASS"
+    },
+    {
+      "id": "A05",
+      "layer": "A",
+      "scenario": "多文件新增：并发配置",
+      "steps": "设 parallel=3/group 并加第二条同类型规则后校验",
+      "expected": "两条规则并存且校验无 error",
+      "actual": "parallel=3，group=wechat-article，规则数=2，校验错误=0",
+      "status": "PASS"
+    },
+    {
+      "id": "A06",
+      "layer": "A",
+      "scenario": "重复保存不产生重复草稿",
+      "steps": "同一草稿连续 mark_dirty 两次",
+      "expected": "仍只有 1 张草稿、1 条规则",
+      "actual": "草稿数=1；草稿内规则数=1",
+      "status": "PASS"
+    },
+    {
+      "id": "A07",
+      "layer": "A",
+      "scenario": "合并幂等",
+      "steps": "同一草稿合并两次",
+      "expected": "第二次新增 0 条并记跳过",
+      "actual": "第一次新增=['文章·新增识别']；第二次新增=[]，跳过=['文章·新增识别']",
+      "status": "PASS"
+    },
+    {
+      "id": "A08",
+      "layer": "A",
+      "scenario": "异常格式：非法源码 JSON",
+      "steps": "源码模式写入坏 JSON 并应用",
+      "expected": "标红行号、拒绝应用、画布不变",
+      "actual": "状态=✗ 第 2 行：Expecting value；标红行=2；应用后节点数未变=True",
+      "status": "PASS"
+    },
+    {
+      "id": "A09",
+      "layer": "A",
+      "scenario": "异常字段拦截保存",
+      "steps": "把 to 改成不存在的 Agent 再保存",
+      "expected": "不弹 diff、文件未改",
+      "actual": "diff弹窗调用=0；文件规则数=3；输出=没保存。先修这些错误：\n· 公众号文章·处理发布 · to：Agent「不存在的Agent」不在 agents 里",
+      "status": "PASS"
+    },
+    {
+      "id": "A10",
+      "layer": "A",
+      "scenario": "路径异常：不存在的 cwd",
+      "steps": "把 cwd 指向不存在的目录后校验",
+      "expected": "给出 cwd 警告",
+      "actual": "warn: 工作目录不存在：C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\tmps2xylyau\\不存在的目录\\wechat-article",
+      "status": "PASS"
+    },
+    {
+      "id": "A11",
+      "layer": "A",
+      "scenario": "路径正常：真实目录",
+      "steps": "cwd 指向真实 wechat-article 后校验",
+      "expected": "无 cwd 警告",
+      "actual": "真实目录存在=True；cwd 告警数=0",
+      "status": "PASS"
+    },
+    {
+      "id": "A12",
+      "layer": "A",
+      "scenario": "权限/文件缺失降级",
+      "steps": "规则文件读不到时载入",
+      "expected": "显示读不到且不崩，节点为 0",
+      "actual": "输出=读不到 C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\tmps2xylyau\\no-such-rules.jso；降级节点数=0",
+      "status": "PASS"
+    },
+    {
+      "id": "A13",
+      "layer": "A",
+      "scenario": "失败重试状态可见",
+      "steps": "造一条 failed/attempts=2 的轮次，看轮次",
+      "expected": "表格能看到失败原因",
+      "actual": "行数=1；单元格=['41', 'failed', '2', '2026-12-10T21:00:00Z', '调用 workbuddy 失败：连接超时']",
+      "status": "PASS"
+    },
+    {
+      "id": "A14",
+      "layer": "A",
+      "scenario": "暂停动作下发",
+      "steps": "节点上点暂停/恢复",
+      "expected": "向中台发 pause 与原因",
+      "actual": "调用=('validation-owner', '文章·新增识别', 'pause', {'reason': '下游公众号接口在修'})",
+      "status": "PASS"
+    },
+    {
+      "id": "A15",
+      "layer": "A",
+      "scenario": "保存备份与未生效标记",
+      "steps": "合法改动走保存链路",
+      "expected": "生成备份且标记待重启",
+      "actual": "备份数=1；状态=总规则（可编辑） · 当前页：全部 · 3 个节点 · 1 条连线 · ⚠ 1 条发出的事件没人接 · 已保存，但还没重启生效；输出=保存中（自动备份 → 写盘 → 引擎 check）…\n已保存（备份 rules.json.bak-assistant-20261211-215057）。中台重启后生效。\n⚠ 只是存盘，中台还在用旧规则。点「保存并生效」或重启中台才生效。",
+      "status": "PASS"
+    },
+    {
+      "id": "A16",
+      "layer": "A",
+      "scenario": "合并冲突三种处理",
+      "steps": "同名规则与同名 Agent 冲突",
+      "expected": "skip/overwrite 生效",
+      "actual": "新增=[]；跳过=['试一下']；覆盖定义={'agents': ['workbuddy']}",
+      "status": "PASS"
+    },
+    {
+      "id": "A17",
+      "layer": "A",
+      "scenario": "发布反馈可配置",
+      "steps": "表单里设置 tell=always",
+      "expected": "规则写入 tell",
+      "actual": "tell控件=True；result.tell='always'",
+      "status": "PASS"
+    },
+    {
+      "id": "A18",
+      "layer": "A",
+      "scenario": "坐标 sidecar 隔离",
+      "steps": "保存画布坐标",
+      "expected": "不写进 rules.json",
+      "actual": "sidecar存在=True；rules.json含canvas=False，含坐标=False",
+      "status": "PASS"
+    },
+    {
+      "id": "A19",
+      "layer": "A",
+      "scenario": "来源定义登记",
+      "steps": "登记 wechat-article 来源",
+      "expected": "定义可选且可合并",
+      "actual": "登记的来源=['wechat-article', 'local', 'feishu-command']",
+      "status": "PASS"
+    },
+    {
+      "id": "A20",
+      "layer": "A",
+      "scenario": "看板下钻入口",
+      "steps": "检查主窗口暴露 focus_rule",
+      "expected": "存在",
+      "actual": "MainWindow.focus_rule=True",
+      "status": "PASS"
+    },
+    {
+      "id": "B01",
+      "layer": "B",
+      "scenario": "目录监控规则是否存在",
+      "steps": "检查中台规则与画布节点类型",
+      "expected": "存在监控该目录的规则",
+      "actual": "采集规则=True；cron=*/1 * * * *；来源登记=True；命令指向真实目录=True",
+      "status": "PASS"
+    },
+    {
+      "id": "B02",
+      "layer": "B",
+      "scenario": "新增未处理识别与去重",
+      "steps": "检查 emits 与目录状态文件",
+      "expected": "有稳定事件发射器和状态记录",
+      "actual": "emits={'source': 'wechat-article', 'types': ['article.new', 'article.invalid']}；采集脚本存在=True；状态文件存在=True；内容指纹去重=True",
+      "status": "PASS"
+    },
+    {
+      "id": "B03",
+      "layer": "B",
+      "scenario": "调用 workbuddy 能力",
+      "steps": "检查 agents.workbuddy",
+      "expected": "已登记 command 型 Agent",
+      "actual": "workbuddy 定义=True；use=command；命令=['node', 'C:/Users/Administrator/.agent-autoloop/bin/run-codebuddy.js', '-p', '{prompt}', ",
+      "status": "PASS"
+    },
+    {
+      "id": "B04",
+      "layer": "B",
+      "scenario": "发布公众号草稿箱",
+      "steps": "检查规则/技能是否绑定发布",
+      "expected": "存在发布规则或技能",
+      "actual": "发布规则=True；skill=yanxu-publisher；回执事件=['article.published', 'article.failed']；画布可导入模板=True",
+      "status": "PASS"
+    },
+    {
+      "id": "B05",
+      "layer": "B",
+      "scenario": "发布结果反馈",
+      "steps": "检查草稿规则 tell",
+      "expected": "有发布结果通知规则",
+      "actual": "发布规则 tell=always；提示词含 notice=True；含 info_id=True",
+      "status": "PASS"
+    },
+    {
+      "id": "B06",
+      "layer": "B",
+      "scenario": "处理失败与重试",
+      "steps": "按中台协议与画布入口核对",
+      "expected": "文章级重试可配置",
+      "actual": "中台层失败后重派；文章层：RETRY_SECONDS=True、重试事件后缀=True、看板已加重试次数列",
+      "status": "PASS"
+    },
+    {
+      "id": "B07",
+      "layer": "B",
+      "scenario": "状态记录与幂等性",
+      "steps": "按中台去重与画布草稿核对",
+      "expected": "文章级状态可查",
+      "actual": "状态文件存在=True；claim/composed/published 幂等=True；中台 source+id 去重；回执 token 可重放",
+      "status": "PASS"
+    }
+  ]
+}

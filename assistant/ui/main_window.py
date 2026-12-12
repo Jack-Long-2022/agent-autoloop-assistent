@@ -2,11 +2,71 @@
 import threading
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QLabel, QMainWindow, QStatusBar, QTabWidget
+from PySide6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QStatusBar, QVBoxLayout, QWidget
+from qfluentwidgets import FluentIcon, Pivot
 
 from .. import api, env
-from . import dashboard, desk, idea, inbox, keys, rule_config, rules, setup
+from . import dashboard, desk, idea, inbox, keys, rule_editor, setup
 from .threads import ChannelWorker, StreamWorker
+
+
+def _set_role(label, role):
+    """QSS 动态属性改了要重新 polish 才生效；状态栏连接态用红绿灰语义色。"""
+    label.setProperty("role", role)
+    label.style().unpolish(label)
+    label.style().polish(label)
+
+
+class TabStrip(QWidget):
+    """Pivot + QStackedWidget 的外壳，保留 QTabWidget 的 count/indexOf/tabText/setCurrentIndex 接口，
+    让已有页面和截图脚本不用改调用方式。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.nav = Pivot(self)
+        self.stack = QStackedWidget(self)
+        self.nav.currentItemChanged.connect(self._on_changed)
+        self._keys = []
+        self._labels = []
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(8)
+        box.addWidget(self.nav)
+        box.addWidget(self.stack, 1)
+
+    def addTab(self, widget, label, icon=None):
+        key = f"tab{len(self._keys)}"
+        self._keys.append(key)
+        self._labels.append(label)
+        self.nav.addItem(key, label, icon=icon)
+        self.stack.addWidget(widget)
+
+    def count(self):
+        return self.stack.count()
+
+    def tabText(self, index):
+        return self._labels[index]
+
+    def setTabText(self, index, text):
+        self._labels[index] = text
+        self.nav.setItemText(self._keys[index], text)
+
+    def indexOf(self, widget):
+        return self.stack.indexOf(widget)
+
+    def setCurrentIndex(self, index):
+        self.nav.setCurrentItem(self._keys[index])
+
+    def currentIndex(self):
+        key = self.nav.currentRouteKey()
+        return self._keys.index(key) if key in self._keys else 0
+
+    def _on_changed(self, changed):
+        # QFluentWidgets 版本差异：信号可能给 routeKey 字符串，也可能给 PivotItem。
+        # 用信号参数定位，避免 currentRouteKey() 在信号里返回旧值。
+        key = changed if isinstance(changed, str) else self.nav.currentRouteKey()
+        if key in self._keys:
+            self.stack.setCurrentIndex(self._keys.index(key))
 
 
 class MainWindow(QMainWindow):
@@ -19,6 +79,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("agent-autoloop 助手")
         self.resize(1150, 760)
+        self.setMinimumSize(960, 640)  # 再窄两行工具栏就挤成不可读
         self.jobs = {}
         self._job = 0
 
@@ -28,24 +89,30 @@ class MainWindow(QMainWindow):
         self.stream = StreamWorker()
         self.channel = ChannelWorker()
 
-        self.tabs = QTabWidget()
+        self.tabs = TabStrip(self)
         self.dashboard = dashboard.Dashboard(self)
         self.inbox = inbox.Inbox(self)
         self.idea = idea.Idea(self)
-        self.rules = rules.Rules(self)
-        self.rule_config = rule_config.RuleConfigPage(self)
+        self.rules = rule_editor.RuleEditor(self)
         self.keys = keys.Keys(self)
         self.desk = desk.Desk(self)
         self.setup = setup.Setup(self)
-        for view, label in [(self.dashboard, "看板"), (self.inbox, "收件箱"), (self.idea, "想法"),
-                            (self.rules, "规则"), (self.rule_config, "规则调试"),
-                            (self.keys, "密钥"), (self.desk, "命令台"), (self.setup, "设置")]:
-            self.tabs.addTab(view, label)
+        for view, label, icon in [
+            (self.dashboard, "看板", FluentIcon.HOME),
+            (self.inbox, "收件箱", FluentIcon.MAIL),
+            (self.idea, "想法", FluentIcon.BOOK_SHELF),
+            (self.rules, "规则", FluentIcon.DOCUMENT),
+            (self.keys, "密钥", FluentIcon.CERTIFICATE),
+            (self.desk, "命令台", FluentIcon.COMMAND_PROMPT),
+            (self.setup, "设置", FluentIcon.SETTING),
+        ]:
+            self.tabs.addTab(view, label, icon)
         self.setCentralWidget(self.tabs)
 
         self.status = QStatusBar()
         self.setStatusBar(self.status)
         self.conn_label = QLabel("连接中…")
+        _set_role(self.conn_label, "idle")
         self.status.addWidget(self.conn_label)
 
         self._done.connect(self._dispatch)
@@ -63,6 +130,7 @@ class MainWindow(QMainWindow):
 
         if not self.config.get("owner"):
             self.conn_label.setText("config.json 里没有 owner 密钥——去「设置」体检")
+            _set_role(self.conn_label, "bad")
         else:
             self.in_background(self.refresh_state)
         self.start_channel()
@@ -97,6 +165,13 @@ class MainWindow(QMainWindow):
     def flash(self, text, seconds=10):
         self.status.showMessage(text, seconds * 1000)
 
+    def focus_rule(self, name):
+        """看板 / 轮次下钻：切到规则页并把画布聚焦到这条规则。"""
+        index = self.tabs.indexOf(self.rules)
+        if index >= 0:
+            self.tabs.setCurrentIndex(index)
+        return self.rules.focus_node(name)
+
     # —— 状态刷新 ——
     def refresh_state(self):
         state = self.hub.state(self.config["owner"])
@@ -107,6 +182,7 @@ class MainWindow(QMainWindow):
         self.state = state
         self.set_conn(True)
         self.conn_label.setText(f"已连接 · 事实序号 {state.get('seq', '')}")
+        _set_role(self.conn_label, "ok")
         self.dashboard.refresh(state)
         self.inbox.refresh_recent(state)
         self.idea.refresh_candidates(state)
@@ -116,6 +192,7 @@ class MainWindow(QMainWindow):
     def set_conn(self, ok):
         if not ok:
             self.conn_label.setText("连不上中台，重连中…（去「设置」体检或重启）")
+            _set_role(self.conn_label, "bad")
 
     # —— 通道身份 ——
     def channel_key(self):

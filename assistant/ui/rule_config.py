@@ -1,16 +1,17 @@
 # 规则配置文件选择页：选本地 JSON → 校验 / 预演 → 备份并加入当前 rules.json。
 import os
 
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox,
+                               QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .. import env, rule_config
 
 
 class RuleConfigPage(QWidget):
-    def __init__(self, window=None):
+    def __init__(self, window=None, on_imported=None):
         super().__init__()
         self.window = window
+        self.on_imported = on_imported
         self.data = None
 
         layout = QVBoxLayout(self)
@@ -130,11 +131,31 @@ class RuleConfigPage(QWidget):
         if not path:
             self.output.setPlainText("先选一个规则文件")
             return
+        conflict = "skip"
+        clashes = rule_config.detect_conflicts(path)
+        if clashes:
+            box = QMessageBox(self)
+            box.setWindowTitle("有同名规则")
+            box.setText("这些规则当前已存在：\n" + "、".join(clashes) +
+                        "\n\n要怎么处理？覆盖会替换现有配置，改名会追加为 xxx-2。")
+            skip = box.addButton("跳过同名", QMessageBox.ActionRole)
+            overwrite = box.addButton("覆盖同名", QMessageBox.ActionRole)
+            rename = box.addButton("自动改名", QMessageBox.ActionRole)
+            cancel = box.addButton("取消", QMessageBox.RejectRole)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is None or clicked is cancel:
+                return
+            conflict = "overwrite" if clicked is overwrite else \
+                       "rename" if clicked is rename else "skip"
         self.output.setPlainText("校验并写入中 …")
-        self._run(lambda: rule_config.import_rule_file(path), self._added)
+        self._run(lambda: rule_config.import_rule_file(path, conflict=conflict), self._added)
 
     def _added(self, result):
         ok, message = result
         self.output.setPlainText(message)
-        if ok and self.window is not None and hasattr(self.window, "flash"):
-            self.window.flash("规则已加入，重启中台后生效")
+        if ok:
+            if self.window is not None and hasattr(self.window, "flash"):
+                self.window.flash("规则已加入，重启中台后生效")
+            if self.on_imported is not None:
+                self.on_imported()

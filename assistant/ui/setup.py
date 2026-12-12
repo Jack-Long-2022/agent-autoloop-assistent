@@ -1,9 +1,13 @@
 # 设置/安装：体检本机 agent-autoloop、一键安装（登记通道+密钥+写规则）、启动/重启中台。
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTableWidget,
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit,
                                QTableWidgetItem, QVBoxLayout, QWidget)
+from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton, TableWidget
 
 from .. import env, installer
+
+from .collapsible import Collapsible
+from .log_panel import LogPanel
 
 
 class Setup(QWidget):
@@ -14,35 +18,52 @@ class Setup(QWidget):
         self.window = window
         self.log_line.connect(lambda line: self.output.appendPlainText(line))
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("本机体检"))
-        self.checks = QTableWidget(0, 3)
+        self.sections = []
+
+        def make_section(title):
+            section = Collapsible(title)
+            section.toggled.connect(self._rebalance)
+            layout.addWidget(section)
+            self.sections.append(section)
+            return section
+
+        self.checks_section = make_section("本机体检")
+        self.checks = TableWidget()
+        self.checks.setColumnCount(3)
         self.checks.setHorizontalHeaderLabels(["检查项", "状态", "说明"])
-        self.checks.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.checks.setEditTriggers(TableWidget.NoEditTriggers)
         self.checks.verticalHeader().setVisible(False)
         self.checks.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.checks)
+        self.checks_section.content_layout().addWidget(self.checks)
 
         actions = QHBoxLayout()
-        recheck = QPushButton("重新体检")
+        recheck = PushButton(FluentIcon.BRUSH, "重新体检")
         recheck.clicked.connect(self.preflight)
-        install = QPushButton("安装 / 修复助手通道")
-        install.setStyleSheet("font-weight:600;")
+        install = PrimaryPushButton(FluentIcon.DOCUMENT, "安装 / 修复助手通道")
         install.clicked.connect(self.install)
-        restart = QPushButton("重启中台")
+        restart = PushButton(FluentIcon.HISTORY, "重启中台")
         restart.clicked.connect(self.restart_hub)
-        start = QPushButton("启动中台")
+        start = PushButton(FluentIcon.PLAY, "启动中台")
         start.clicked.connect(self.start_hub)
         for button in (recheck, install, restart, start):
             actions.addWidget(button)
         actions.addStretch()
-        layout.addLayout(actions)
+        self.checks_section.content_layout().addLayout(actions)
 
-        layout.addWidget(QLabel("操作记录"))
-        self.output = QPlainTextEdit()
-        self.output.setReadOnly(True)
-        layout.addWidget(self.output, 1)
-        layout.addWidget(QLabel(f"本机安装：{env.HOME}\n工具目录里的 README 有交付和使用说明。"))
+        self.log_section = make_section("操作记录")
+        self.log = LogPanel()
+        self.output = self.log.output
+        self.log.analysis_requested.connect(self.on_analysis)
+        self.log_section.content_layout().addWidget(self.log, 1)
+        self.log_section.content_layout().addWidget(
+            QLabel(f"本机安装：{env.HOME}\n工具目录里的 README 有交付和使用说明。"))
+        self._rebalance()
         self.preflight()
+
+    def _rebalance(self):
+        layout = self.layout()
+        for section in self.sections:
+            layout.setStretch(layout.indexOf(section), 1 if section.is_expanded() else 0)
 
     def preflight(self):
         def do():
@@ -52,7 +73,13 @@ class Setup(QWidget):
             self.checks.setRowCount(len(checks))
             for row, (item, ok, note) in enumerate(checks):
                 for col, text in enumerate([item, "OK" if ok else "缺", note]):
-                    self.checks.setItem(row, col, QTableWidgetItem(text))
+                    if col == 1:
+                        badge = QLabel(text)
+                        badge.setProperty("role", "ok" if ok else "bad")
+                        badge.setAlignment(Qt.AlignCenter)
+                        self.checks.setCellWidget(row, col, badge)
+                    else:
+                        self.checks.setItem(row, col, QTableWidgetItem(text))
 
         self.window.in_background(do, on_done=done)
 
@@ -98,3 +125,10 @@ class Setup(QWidget):
 
         self.window.in_background(lambda: installer.start_hub(log),
                                   on_done=lambda ok: self.log_line.emit("好了。" if ok else "没成。"))
+
+    def on_analysis(self, _text):
+        self.window.tabs.setCurrentIndex(self.window.tabs.indexOf(self.window.desk))
+        desk = self.window.desk
+        desk.input.setText("agent-autoloop ask --text ")
+        desk.input.setCursorPosition(len(desk.input.text()))
+        self.window.flash("日志已复制，已切到命令台，粘贴后回车")

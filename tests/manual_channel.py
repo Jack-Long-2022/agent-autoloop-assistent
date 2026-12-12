@@ -4,11 +4,14 @@ import os
 import sys
 import time
 import uuid
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+THEME = Path(__file__).resolve().parents[1] / "theme.qss"
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+from qfluentwidgets import Theme, setTheme
 
 from assistant.ui.inbox import CardFrame
 from assistant.ui.main_window import MainWindow
@@ -19,8 +22,8 @@ DEADLINE = time.time() + 360  # 最多等 6 分钟出卡
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyleSheet("QWidget { font-size: 13px; } "
-                      "QPlainTextEdit { font-family: Consolas, 'Courier New', monospace; }")
+    setTheme(Theme.LIGHT)
+    app.setStyleSheet(THEME.read_text(encoding="utf-8") if THEME.exists() else "")
     window = MainWindow()
     window.show()
 
