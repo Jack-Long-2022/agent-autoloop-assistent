@@ -23,6 +23,12 @@ def money(n):
     return f"${n:.2f}" if isinstance(n, (int, float)) else "—"
 
 
+def readable(text):
+    """历史回执若已被 GBK/UTF-8 错解码写坏，U+FFFD 不可逆；别在表里摆黑方块。"""
+    text = text or ""
+    return "（历史摘要编码异常，原文不可恢复）" if "\ufffd" in text else text
+
+
 def status_role(state):
     if state in ("done", "success", "ok"):
         return "ok"
@@ -143,7 +149,7 @@ class Dashboard(QWidget):
                 state_text += f" ×{run['attempts']}"
             if run.get("manual"):
                 state_text += " 手动"
-            result = (run.get("error") or run.get("summary") or "")[:120]
+            result = readable((run.get("error") or run.get("summary") or "")[:120])
             for col, text in enumerate([str(run.get("id", "")), run.get("rule", ""), state_text,
                                         when(run.get("finishedAt") or run.get("createdAt")), result]):
                 if col == 2:
@@ -279,8 +285,9 @@ class Dashboard(QWidget):
         box = QVBoxLayout(dialog)
         lines = []
         for fact in facts if isinstance(facts, list) else []:
-            words = json.dumps({k: v for k, v in fact.items() if k not in ("seq", "at", "kind", "version")},
-                               ensure_ascii=False)
+            words = readable(json.dumps(
+                {k: v for k, v in fact.items() if k not in ("seq", "at", "kind", "version")},
+                ensure_ascii=False))
             lines.append(f"{when(fact.get('at'))} · #{fact.get('seq')} · {fact.get('kind')}\n"
                          f"{words[:240]}{'…' if len(words) > 240 else ''}")
         log = LogPanel()

@@ -143,6 +143,41 @@ class CanvasSmoke(unittest.TestCase):
         self.assertEqual(result["to"], node["to"])
         self.assertIn(result["tell"], ("", "always", "needed", "never"))
 
+    def test_orphan_fields_warn_and_clear_only_on_save(self):
+        data = copy.deepcopy(SMALL)
+        data["agents"]["script"] = {"name": "固定脚本", "use": "command",
+                                    "command": ["python", "clean.py"]}
+        node = {"name": "采集", "trigger": "event", "to": "script",
+                "when": {"source": "local", "types": ["x.*"]},
+                "prompt": "历史提示词", "skill": "历史技能"}
+        dialog = rule_forms.RuleDialog(self.editor, node, data, skills=[], master=data)
+        self.assertFalse(dialog.orphan_box.isHidden())
+        text = dialog.orphan_label.text()
+        self.assertIn("提示词", text)
+        self.assertIn("技能", text)
+
+        with patch.object(rule_forms.QMessageBox, "question",
+                          return_value=rule_forms.QMessageBox.Yes):
+            dialog._clear_orphans()
+        result = dialog.result_node()
+        self.assertNotIn("prompt", result)
+        self.assertNotIn("skill", result)
+        self.assertEqual(node["prompt"], "历史提示词", "清理不能改动画布原节点")
+        self.assertEqual(node["skill"], "历史技能")
+        self.assertTrue(dialog.orphan_box.isHidden())
+
+        dialog.agent_combo.setCurrentIndex(dialog.agent_combo.findData("claude"))
+        result = dialog.result_node()
+        self.assertEqual(result["prompt"], "历史提示词", "字段重新可见即撤销清理")
+        self.assertEqual(result["skill"], "历史技能")
+
+        external = dict(node)
+        external.pop("prompt"); external.pop("skill")
+        external.update(trigger="elsewhere", is_elsewhere=True, when={},
+                        emits={"source": "local", "types": ["x.*"]})
+        dialog2 = rule_forms.RuleDialog(self.editor, external, data, skills=[], master=data)
+        self.assertIn("发出事件", dialog2.orphan_label.text())
+
     def test_source_mode_marks_json_error_line(self):
         self.editor.set_mode("source")
         self.editor.source_editor.setPlainText('{\n  "rules": [ bad\n}')
@@ -265,7 +300,7 @@ class CanvasSmoke(unittest.TestCase):
         node = editor.graph["nodes"][0]
 
         class FakeForm:
-            def __init__(self, parent, node, data, skills=None, is_new=False):
+            def __init__(self, parent, node, data, skills=None, is_new=False, **kwargs):
                 pass
 
             def exec(self):
@@ -289,7 +324,7 @@ class CanvasSmoke(unittest.TestCase):
         editor.canvas.scene.editRequested.connect(lambda nid: seen.append(nid))
 
         class FakeForm:
-            def __init__(self, parent, node, data, skills=None, is_new=False):
+            def __init__(self, parent, node, data, skills=None, is_new=False, **kwargs):
                 self.node = node
 
             def exec(self):

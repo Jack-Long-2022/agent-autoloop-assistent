@@ -47,7 +47,8 @@ class Hub:
         return _call(self.url, "POST", f"/v1/rules/{quote(name)}/{action}", owner, body or {})
 
     def stop_run(self, owner, run_id):
-        return _call(self.url, "POST", f"/v1/runs/{run_id}/stop", owner, {})
+        # 中台协议是 /cancel（见 protocol.md 与 protocol/client.ts），/stop 会 404。
+        return _call(self.url, "POST", f"/v1/runs/{run_id}/cancel", owner, {})
 
     def resolve(self, owner, card_id, reason):
         return _call(self.url, "POST", f"/v1/cards/{card_id}/resolve", owner, {"reason": reason})

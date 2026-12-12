@@ -1263,7 +1263,11 @@ class RuleEditor(QWidget):
             self._open_form(dict(node), is_new=False)
 
     def _open_form(self, node, is_new=False, then_append=False):
-        dialog = rule_forms.RuleDialog(self, node, self.data, skills=self._skills, is_new=is_new)
+        dialog = rule_forms.RuleDialog(
+            self, node, self.data, skills=self._skills, is_new=is_new,
+            state=self.workspaces,
+            master=(self.data if self.scope == "draft" else self.original),
+            on_global_change=self._on_dialog_global_change)
         if not dialog.exec():
             return
         result = dialog.result_node()
@@ -1280,6 +1284,18 @@ class RuleEditor(QWidget):
         self._recompute()
         self.mark_dirty()
         self.canvas.focus_node(result["name"])
+
+    def _on_dialog_global_change(self, kind, value):
+        """节点弹窗里改了全局定义 / askFirst 时接住，不把草稿写进 rules.json。"""
+        if kind == "definitions":
+            self.workspaces = value
+            ws.save(self.workspaces)
+            self.output.setPlainText("定义已更新到本机账本；点「保存节点」把引用写进规则。")
+        elif kind == "askFirst":
+            self.data["askFirst"] = value
+            self._recompute()
+            self.mark_dirty()
+            self.output.setPlainText(f"askFirst 已改成 {len(value)} 条，记得保存。")
 
     def on_link_made(self, src_id, dst_id):
         src, dst = self._find(src_id), self._find(dst_id)

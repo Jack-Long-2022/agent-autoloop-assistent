@@ -72,7 +72,6 @@ QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabl
 QTreeWidget, QTreeView, QListView {
     background-color: #FFFFFF;
     border: 1px solid #E0E0E0;
-    show-drop-indicator: true;
 }
 
 QTreeWidget::item, QTreeView::item, QListView::item {
@@ -284,6 +283,6 @@ QPushButton[role="section"] {
     padding: 0 8px;
 }
 
-QLineEdit[focused="true"], QComboBox[focused="true"], QSpinBox[focused="true"], QDoubleSpinBox[focused="true"], QPlainTextEdit[focused="true"], QTextEdit[focused="true"], QTableView[focused="true"], QTreeView[focused="true"], QListView[focused="true"] {
+QLineEdit[focused="true"], QComboBox[focused="true"], QSpinBox[focused="true"], QDoubleSpinBox[focused="true"], QPlainTextEdit[focused="true"], QTextEdit[focused="true"] {
     border: 1px solid #0067C0;
 }

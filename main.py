@@ -4,23 +4,26 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject
-from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QLineEdit, QListView,
-                               QPlainTextEdit, QSpinBox, QTableView, QTextEdit, QTreeView)
+from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QLineEdit,
+                               QPlainTextEdit, QSpinBox, QTextEdit)
 from qfluentwidgets import Theme, setTheme
+from shiboken6 import isValid
 
 from assistant.ui.main_window import MainWindow
 
 # Qt 的 QSS 不支持 :focus 伪状态（实测写了不生效），改用动态属性把焦点态交给 QSS。
-_FOCUSABLE = (QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit,
-              QTableView, QTreeView, QListView)
+# 只对文本输入类重刷样式：PySide6 6.12 + Fluent TableWidget/TreeView 在焦点事件里
+# unpolish/polish 会触发原生段错误（点「看规则」再切页可稳定复现）。
+_FOCUSABLE = (QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTextEdit)
 
 
 class FocusIndicator(QObject):
     def eventFilter(self, obj, event):
         if isinstance(obj, _FOCUSABLE) and event.type() in (QEvent.FocusIn, QEvent.FocusOut):
             obj.setProperty("focused", "true" if event.type() == QEvent.FocusIn else "false")
-            obj.style().unpolish(obj)
-            obj.style().polish(obj)
+            if isValid(obj):
+                obj.style().unpolish(obj)
+                obj.style().polish(obj)
         return False
 
 

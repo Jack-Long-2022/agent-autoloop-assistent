@@ -470,7 +470,20 @@ def build_parser():
     return parser
 
 
+def force_utf8_output():
+    """Windows 重定向 stdout 时 Python 默认写 GBK，而中台 worker 按 UTF-8 读——
+    不强制改编码的话，中文回执会被存成乱码（实测 572 条历史轮次中招）。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace" if stream is sys.stderr else "strict")
+            except (AttributeError, OSError, ValueError):
+                pass
+
+
 def main(argv=None):
+    force_utf8_output()
     args = build_parser().parse_args(argv)
     if args.command == "collect":
         collect(args)

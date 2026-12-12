@@ -4,14 +4,16 @@ import datetime
 import os
 import re
 
-from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtCore import QDateTime, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateTimeEdit, QDialog, QFileDialog,
                                QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
-                               QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+                               QSpinBox, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 from qfluentwidgets import PrimaryPushButton, PushButton
 
 from .. import rule_graph as rg
+from .. import workspaces as ws
 
 
 def _combo(items, current="", editable=True):
@@ -33,6 +35,25 @@ def _combo(items, current="", editable=True):
 def _selected_key(box):
     data = box.currentData()
     return (data if data is not None else box.currentText()).strip()
+
+
+def _refill_combo(combo, items, current):
+    """重填下拉但保住当前选中值（定义抽屉关掉后刷新用）。"""
+    current = (current or "").strip()
+    combo.blockSignals(True)
+    combo.clear()
+    for key, label in items:
+        combo.addItem(label, key)
+    if current:
+        idx = combo.findData(current)
+        if idx >= 0:
+            combo.setCurrentIndex(idx)
+        else:
+            combo.addItem(current, current)
+            combo.setCurrentIndex(combo.count() - 1)
+    else:
+        combo.setCurrentIndex(-1)
+    combo.blockSignals(False)
 
 
 class PathField(QWidget):
@@ -80,17 +101,40 @@ class PathField(QWidget):
 
 
 class RuleDialog(QDialog):
-    """编辑一个节点：四类协议切模板、触发/输出/提示词/并发分四页，提示词是多行框。"""
+    """编辑一个节点：六步导航 + 顶部身份条 + 底部 JSON 预览。
 
-    def __init__(self, parent, node, data, skills=None, is_new=False):
+    步骤按配置顺序：触发 → 执行 → 技能 → 提示词 → 事件输出 → 通知。
+    Agent 为 command 时隐藏技能/提示词；命令里含 {prompt} 的 command 保留提示词。
+    """
+
+    STEPS = (
+        ("trigger", "① 触发条件"),
+        ("execute", "② 执行配置"),
+        ("skill", "③ 技能"),
+        ("prompt", "④ 提示词"),
+        ("output", "⑤ 事件输出"),
+        ("notify", "⑥ 通知"),
+    )
+
+    def __init__(self, parent, node, data, skills=None, is_new=False,
+                 state=None, master=None, on_global_change=None):
         super().__init__(parent)
         self.node = node
         self.data = data
         self.is_new = is_new
         self._loading = True
+        self.state = state or ws.empty_state()
+        self.master = master or data
+        self._globals = on_global_change
+        self._show_skill = True
+        self._show_prompt = True
+        self._show_output = True
+        # 用户点「清理隐藏字段」时记在这里，不直接改 self.node：
+        # 否则在弹窗里清理后点「取消」，画布上的原节点也会被污染。
+        self._cleared = set()
         self.setWindowTitle(("新建节点 · " if is_new else "编辑节点 · ") + node["name"])
-        self.resize(760, 620)
-        self.setMinimumWidth(640)
+        self.resize(820, 700)
+        self.setMinimumWidth(720)
 
         agents = data.get("agents") or {}
         channels = data.get("channels") or {}
@@ -103,14 +147,43 @@ class RuleDialog(QDialog):
                               for k, v in sources.items()]
         self._skills = skills if skills is not None else rg.detect_skills()
 
+        # 先把六页都造出来，控件属性齐全后底部预览才能实时刷新。
+        self.pages = {
+            "trigger": self._page_trigger(),
+            "execute": self._page_execute(),
+            "skill": self._page_skill(),
+            "prompt": self._page_prompt(),
+            "output": self._page_output(),
+            "notify": self._page_notify(),
+        }
+
         outer = QVBoxLayout(self)
-        self.tabs = QTabWidget()
-        outer.addWidget(self.tabs, 1)
-        self.tabs.addTab(self._page_basic(), "基本")
-        self.tabs.addTab(self._page_trigger(), "触发")
-        self.tabs.addTab(self._page_output(), "输出 / 连线")
-        self.tabs.addTab(self._page_prompt(), "提示词")
-        self.tabs.addTab(self._page_advanced(), "高级")
+        outer.addLayout(self._identity_bar())
+        outer.addWidget(self._orphan_bar())
+
+        main = QHBoxLayout()
+        self.step_list = QListWidget()
+        self.step_list.setFixedWidth(180)
+        self.stack = QStackedWidget()
+        for index, (key, label) in enumerate(self.STEPS):
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, index)
+            item.setData(Qt.UserRole + 1, key)
+            self.step_list.addItem(item)
+            self.stack.addWidget(self.pages[key])
+        self.step_list.currentRowChanged.connect(self._on_step_changed)
+        main.addWidget(self.step_list)
+        main.addWidget(self.stack, 1)
+        outer.addLayout(main, 1)
+
+        preview_label = QLabel("本节点 JSON 预览 · 随表单实时更新")
+        preview_label.setProperty("role", "section")
+        outer.addWidget(preview_label)
+        self.raw_preview = QPlainTextEdit()
+        self.raw_preview.setReadOnly(True)
+        self.raw_preview.setProperty("role", "mono")
+        self.raw_preview.setFixedHeight(118)
+        outer.addWidget(self.raw_preview)
 
         self.status = QLabel("")
         self.status.setProperty("role", "bad")
@@ -125,30 +198,216 @@ class RuleDialog(QDialog):
         actions.addWidget(ok)
         outer.addLayout(actions)
 
+        self.step_list.setCurrentRow(0)
         self._loading = False
+        self._refresh_visibility()
         self._refresh_raw()
 
-    # —— 页 1：基本 ——
-    def _page_basic(self):
-        page = QWidget()
-        form = QFormLayout(page)
-        form.setLabelAlignment(Qt.AlignRight)
+    # —— 顶部身份条 ——
+    def _identity_bar(self):
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel("规则名 *"))
         self.name_edit = QLineEdit(self.node["name"])
-        form.addRow("规则名 *", self.name_edit)
-        hint = QLabel("中台里靠名字认规则，不能重名。改名字等于删旧建新。")
-        hint.setProperty("role", "secondary")
-        form.addRow("", hint)
+        bar.addWidget(self.name_edit, 1)
+        self.trigger_badge = QLabel("")
+        self.trigger_badge.setProperty("role", "secondary")
+        self.agent_badge = QLabel("")
+        self.agent_badge.setProperty("role", "secondary")
+        bar.addWidget(self.trigger_badge)
+        bar.addWidget(self.agent_badge)
 
         self.kind_combo = QComboBox()
         for kind, info in rg.KINDS.items():
-            self.kind_combo.addItem(f"{info['label']} — {info['hint']}", kind)
+            index = self.kind_combo.count()
+            self.kind_combo.addItem(info["label"], kind)
+            self.kind_combo.setItemData(index, info["hint"], Qt.ToolTipRole)
         self.kind_combo.setCurrentIndex(max(0, self.kind_combo.findData(self._current_kind())))
-        self.kind_combo.currentIndexChanged.connect(self._on_kind_changed)
-        form.addRow("协议类型", self.kind_combo)
+        apply = PushButton("套用模板")
+        apply.setToolTip("按协议类型一次性填好触发条件和 emits；规则名 / Agent / 提示词保留")
+        apply.clicked.connect(self._apply_template)
+        bar.addWidget(self.kind_combo)
+        bar.addWidget(apply)
+        return bar
 
+    def _current_kind(self):
+        if self.node.get("is_elsewhere"):
+            return "elsewhere"
+        if self.node.get("emits"):
+            return "collector"
+        return self.node.get("trigger", "event")
+
+    def _apply_template(self):
+        """模板是宏，不是字段：必须点按钮才覆盖 when / emits。"""
+        kind = self.kind_combo.currentData()
+        if not kind:
+            return
+        answer = QMessageBox.question(
+            self, "套用协议模板",
+            f"套用「{rg.KINDS[kind]['label']}」会重置触发条件和 emits；"
+            "规则名 / Agent / 提示词 / 技能保留。继续？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        template = rg.new_node(kind)
+        self.trigger_combo.setCurrentIndex({"cron": 0, "event": 1, "elsewhere": 2}[template["trigger"]])
+        when = template.get("when") or {}
+        self.cron_edit.setText(when.get("cron", "") or "")
+        self.source_combo.setCurrentIndex(max(0, self.source_combo.findData(when.get("source", ""))))
+        self.types_edit.setText(", ".join(rg._types(when.get("types"))))
+        emits = template.get("emits") or {}
+        self.emits_check.setChecked(bool(emits))
+        self.emit_source_combo.setCurrentIndex(max(0, self.emit_source_combo.findData(emits.get("source", ""))))
+        self.emit_types_edit.setText(", ".join(rg._types(emits.get("types"))))
+        self.status.setText(f"已套用「{rg.KINDS[kind]['label']}」模板：触发条件和 emits 已重置。"
+                            "不想要就点取消。")
+        self._refresh_visibility()
+        self._refresh_raw()
+
+    def _on_kind_changed(self, _index):
+        """旧调用点兼容；模板现在必须显式套用，不再随下拉切换。"""
+        self._apply_template()
+
+    # —— 孤立字段警告 ——
+    def _orphan_bar(self):
+        bar = QWidget()
+        self.orphan_box = bar
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.orphan_label = QLabel("")
+        self.orphan_label.setProperty("role", "bad")
+        self.orphan_label.setWordWrap(True)
+        row.addWidget(self.orphan_label, 1)
+        clean = PushButton("清理这些字段")
+        clean.setToolTip("只影响本次保存；取消弹窗不会改动画布上的原节点")
+        clean.clicked.connect(self._clear_orphans)
+        self.orphan_clean = clean
+        row.addWidget(clean)
+        bar.setVisible(False)
+        return bar
+
+    def _orphan_values(self):
+        """隐藏但仍有值的字段 → (key, 名字, 原因)。值取当前控件，含本次编辑。"""
+        found = []
+        if not self._show_skill:
+            value = _selected_key(self.skill_combo)
+            if value:
+                found.append(("skill", "技能", "固定脚本不使用技能"))
+        if not self._show_prompt:
+            value = self.prompt_edit.toPlainText().strip()
+            if value:
+                found.append(("prompt", "提示词", "命令里没有 {prompt}，提示词不会传给脚本"))
+        if not self._show_output:
+            src = _selected_key(self.emit_source_combo)
+            types = [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]
+            if src or types:
+                found.append(("emits", "发出事件", "外部任务不发出事件"))
+        return [item for item in found if item[0] not in self._cleared]
+
+    def _refresh_orphans(self):
+        orphans = self._orphan_values()
+        self.orphan_box.setVisible(bool(orphans))
+        if not orphans:
+            self.orphan_label.setText("")
+            return
+        names = "、".join(item[1] for item in orphans)
+        reasons = "；".join(item[2] for item in orphans)
+        self.orphan_label.setText(f"⚠ 孤立字段：{names} 当前配置用不上，但原值仍会写进 JSON。"
+                                  f"原因：{reasons}。")
+
+    def _clear_orphans(self):
+        orphans = self._orphan_values()
+        if not orphans:
+            return
+        names = "、".join(item[1] for item in orphans)
+        answer = QMessageBox.question(
+            self, "清理孤立字段",
+            f"从这条规则里移除：{names}？\n只影响本次保存，不会立刻改动画布上的节点；"
+            "取消弹窗则什么都不改。继续？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        self._cleared.update(item[0] for item in orphans)
+        self.status.setText(f"已标记移除：{names}（保存后生效；切回可编辑类型还能重新填）。")
+        self._refresh_orphans()
+        self._refresh_raw()
+
+    # —— 步 1：触发条件 ——
+    def _page_trigger(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        top = QFormLayout()
+        self.trigger_combo = QComboBox()
+        self.trigger_combo.addItem("⏱ 定时（cron）", "cron")
+        self.trigger_combo.addItem("⚡ 事件（source + types）", "event")
+        self.trigger_combo.addItem("↗ 外部任务（elsewhere）", "elsewhere")
+        self.trigger_combo.setCurrentIndex(max(0, self.trigger_combo.findData(self.node.get("trigger", "event"))))
+        self.trigger_combo.currentIndexChanged.connect(lambda _: (self._refresh_visibility(), self._refresh_raw()))
+        top.addRow("怎么触发", self.trigger_combo)
+        box.addLayout(top)
+
+        self.cron_group = QWidget()
+        form = QFormLayout(self.cron_group)
+        self.cron_edit = QLineEdit((self.node.get("when") or {}).get("cron", ""))
+        self.cron_edit.textChanged.connect(self._check_cron)
+        form.addRow("cron 表达式", self.cron_edit)
+        self.cron_status = QLabel("5 段：分 时 日 月 周，例 0 8 * * * / */5 * * * *")
+        self.cron_status.setProperty("role", "secondary")
+        form.addRow("", self.cron_status)
+        box.addWidget(self.cron_group)
+
+        self.event_group = QWidget()
+        form = QFormLayout(self.event_group)
+        self.source_combo = _combo(self._source_items, (self.node.get("when") or {}).get("source", ""))
+        source_row = QHBoxLayout()
+        source_row.addWidget(self.source_combo, 1)
+        add_source = PushButton("＋Source")
+        add_source.clicked.connect(lambda: self._open_definitions("sources"))
+        source_row.addWidget(add_source)
+        form.addRow("事件来源 source", source_row)
+        self.types_edit = QLineEdit(", ".join(rg._types((self.node.get("when") or {}).get("types"))))
+        self.types_edit.setPlaceholderText("dev.*, pr.opened（逗号分隔，支持 * 通配）")
+        types_row = QHBoxLayout()
+        types_row.addWidget(self.types_edit, 1)
+        find_event = PushButton("查事件目录")
+        find_event.clicked.connect(lambda: self._open_definitions("events"))
+        types_row.addWidget(find_event)
+        form.addRow("事件类型 types", types_row)
+        type_hint = QLabel("上游节点 emits 里写的类型能对上，画布上就会连出一条线。")
+        type_hint.setProperty("role", "secondary")
+        form.addRow("", type_hint)
+        box.addWidget(self.event_group)
+        box.addStretch(1)
+        self._check_cron(self.cron_edit.text())
+        return page
+
+    def _check_cron(self, text):
+        if text and not rg.cron_valid(text):
+            self.cron_status.setText("✗ 表达式不合法（要 5 段）")
+            self.cron_status.setProperty("role", "bad")
+        elif text:
+            self.cron_status.setText("✓ 合法。可在「预演」里指定时刻看会不会触发")
+            self.cron_status.setProperty("role", "ok")
+        else:
+            self.cron_status.setText("5 段：分 时 日 月 周，例 0 8 * * * / */5 * * * *")
+            self.cron_status.setProperty("role", "secondary")
+        self.cron_status.style().unpolish(self.cron_status)
+        self.cron_status.style().polish(self.cron_status)
+        self._refresh_raw()
+
+    # —— 步 2：执行配置 ——
+    def _page_execute(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        form = QFormLayout()
+        agent_row = QHBoxLayout()
         self.agent_combo = _combo(self._agent_items, self.node.get("to", ""))
-        form.addRow("交给 Agent *", self.agent_combo)
-        agent_hint = QLabel("下拉里是 rules.json 的 agents；没有就先去 agents 段登记。")
+        self.agent_combo.currentTextChanged.connect(lambda _: (self._refresh_visibility(), self._refresh_raw()))
+        agent_row.addWidget(self.agent_combo, 1)
+        add_agent = PushButton("＋Agent")
+        add_agent.clicked.connect(lambda: self._open_definitions("agents"))
+        agent_row.addWidget(add_agent)
+        form.addRow("交给 Agent *", agent_row)
+        agent_hint = QLabel("下拉里是 rules.json 的 agents；类型决定下面有没有技能 / 提示词。")
         agent_hint.setProperty("role", "secondary")
         form.addRow("", agent_hint)
 
@@ -163,38 +422,39 @@ class RuleDialog(QDialog):
         self.cwd_status = QLabel("")
         form.addRow("", self.cwd_status)
         self._check_cwd(self.cwd_edit.text())
+        box.addLayout(form)
 
-        self.skill_combo = _combo([(s, s) for s in self._skills], self.node.get("skill", ""))
-        form.addRow("技能", self.skill_combo)
-        skill_hint = QLabel("从本机技能目录扫出来的；也可以直接手打。")
-        skill_hint.setProperty("role", "secondary")
-        form.addRow("", skill_hint)
+        self.advanced_toggle = PushButton("并发与分组（展开）")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_box = QWidget()
+        advanced = QFormLayout(self.advanced_box)
+        self.group_edit = QLineEdit(self.node.get("group", "") or "")
+        self.group_edit.setPlaceholderText("同组名共享并发额度，如 dev-pipeline")
+        advanced.addRow("组 group", self.group_edit)
+        self.parallel_spin = QSpinBox()
+        self.parallel_spin.setRange(0, 20)
+        self.parallel_spin.setValue(int(self.node.get("parallel") or 0))
+        self.parallel_spin.setToolTip("按事件 subject 分事项并行；0 表示不写这个字段")
+        advanced.addRow("并行 parallel", self.parallel_spin)
+        self.max_spin = QSpinBox()
+        self.max_spin.setRange(0, 20)
+        self.max_spin.setValue(int(self.node.get("maxActive") or 0))
+        self.max_spin.setToolTip("同组同时最多几轮在跑；0 表示不写")
+        advanced.addRow("同时在跑上限 maxActive", self.max_spin)
+        hint = QLabel("parallel / maxActive 要配合 group 才有意义；画布节点上会显示这些徽标。")
+        hint.setProperty("role", "secondary")
+        hint.setWordWrap(True)
+        advanced.addRow("", hint)
+        self.advanced_box.setVisible(False)
+        self.advanced_toggle.toggled.connect(self._on_advanced_toggled)
+        box.addWidget(self.advanced_toggle)
+        box.addWidget(self.advanced_box)
+        box.addStretch(1)
         return page
 
-    def _current_kind(self):
-        if self.node.get("is_elsewhere"):
-            return "elsewhere"
-        if self.node.get("emits"):
-            return "collector"
-        return self.node.get("trigger", "event")
-
-    def _on_kind_changed(self, _index):
-        if self._loading:
-            return
-        kind = self.kind_combo.currentData()
-        template = rg.new_node(kind)
-        self.trigger_combo.setCurrentIndex({"cron": 0, "event": 1, "elsewhere": 2}[template["trigger"]])
-        when = template.get("when") or {}
-        self.cron_edit.setText(when.get("cron", "") or "")
-        self.source_combo.setCurrentIndex(max(0, self.source_combo.findData(when.get("source", ""))))
-        self.types_edit.setText(", ".join(rg._types(when.get("types"))))
-        emits = template.get("emits") or {}
-        self.emits_check.setChecked(bool(emits))
-        self.emit_source_combo.setCurrentIndex(max(0, self.emit_source_combo.findData(emits.get("source", ""))))
-        self.emit_types_edit.setText(", ".join(rg._types(emits.get("types"))))
-        self.status.setText(f"已套用「{rg.KINDS[kind]['label']}」模板：触发条件和 emits 已重置，"
-                           "规则名 / Agent / 提示词保留。不想要就点取消。")
-        self._refresh_raw()
+    def _on_advanced_toggled(self, on):
+        self.advanced_box.setVisible(on)
+        self.advanced_toggle.setText("并发与分组（收起）" if on else "并发与分组（展开）")
 
     def _pick_cwd(self):
         path = QFileDialog.getExistingDirectory(self, "选工作目录", self.cwd_edit.text() or os.path.expanduser("~"))
@@ -215,114 +475,44 @@ class RuleDialog(QDialog):
         self.cwd_status.style().polish(self.cwd_status)
         self._refresh_raw()
 
-    # —— 页 2：触发 ——
-    def _page_trigger(self):
+    # —— 步 3：技能 ——
+    def _page_skill(self):
         page = QWidget()
-        form = QFormLayout(page)
-        self.trigger_combo = QComboBox()
-        self.trigger_combo.addItem("⏱ 定时（cron）", "cron")
-        self.trigger_combo.addItem("⚡ 事件（source + types）", "event")
-        self.trigger_combo.addItem("↗ 外部任务（elsewhere）", "elsewhere")
-        self.trigger_combo.setCurrentIndex(max(0, self.trigger_combo.findData(self.node.get("trigger", "event"))))
-        self.trigger_combo.currentIndexChanged.connect(lambda _: self._refresh_raw())
-        form.addRow("怎么触发", self.trigger_combo)
-
-        self.cron_edit = QLineEdit((self.node.get("when") or {}).get("cron", ""))
-        self.cron_edit.textChanged.connect(self._check_cron)
-        form.addRow("cron 表达式", self.cron_edit)
-        self.cron_status = QLabel("5 段：分 时 日 月 周，例 0 8 * * * / */5 * * * *")
-        self.cron_status.setProperty("role", "secondary")
-        form.addRow("", self.cron_status)
-
-        self.source_combo = _combo(self._source_items, (self.node.get("when") or {}).get("source", ""))
-        form.addRow("事件来源 source", self.source_combo)
-        self.types_edit = QLineEdit(", ".join(rg._types((self.node.get("when") or {}).get("types"))))
-        self.types_edit.setPlaceholderText("dev.*, pr.opened（逗号分隔，支持 * 通配）")
-        form.addRow("事件类型 types", self.types_edit)
-        type_hint = QLabel("上游节点 emits 里写的类型能对上，画布上就会连出一条线。")
-        type_hint.setProperty("role", "secondary")
-        form.addRow("", type_hint)
-        self._check_cron(self.cron_edit.text())
+        box = QVBoxLayout(page)
+        form = QFormLayout()
+        self.skill_combo = _combo([(s, s) for s in self._skills], self.node.get("skill", ""))
+        self.skill_combo.currentTextChanged.connect(lambda _: self._refresh_raw())
+        form.addRow("技能", self.skill_combo)
+        hint = QLabel("从本机技能目录扫出来的；也可以直接手打。提示词里要用到技能时，两边一起配。")
+        hint.setProperty("role", "secondary")
+        hint.setWordWrap(True)
+        form.addRow("", hint)
+        box.addLayout(form)
+        row = QHBoxLayout()
+        open_dir = PushButton("打开技能目录")
+        open_dir.clicked.connect(self._open_skill_dir)
+        go_prompt = PushButton("去提示词页 →")
+        go_prompt.clicked.connect(lambda: self._goto("prompt"))
+        row.addWidget(open_dir)
+        row.addWidget(go_prompt)
+        row.addStretch(1)
+        box.addLayout(row)
+        box.addStretch(1)
         return page
 
-    def _check_cron(self, text):
-        if text and not rg.cron_valid(text):
-            self.cron_status.setText("✗ 表达式不合法（要 5 段）")
-            self.cron_status.setProperty("role", "bad")
-        elif text:
-            self.cron_status.setText("✓ 合法。可在「预演」里指定时刻看会不会触发")
-            self.cron_status.setProperty("role", "ok")
-        else:
-            self.cron_status.setText("5 段：分 时 日 月 周，例 0 8 * * * / */5 * * * *")
-            self.cron_status.setProperty("role", "secondary")
-        self.cron_status.style().unpolish(self.cron_status)
-        self.cron_status.style().polish(self.cron_status)
-        self._refresh_raw()
+    def _open_skill_dir(self):
+        home = os.path.expanduser("~")
+        dirs = [os.path.join(home, ".workbuddy", "skills"),
+                os.path.join(home, ".claude", "skills"),
+                os.path.join(home, ".codebuddy", "skills"),
+                os.path.join(home, ".agent-autoloop", "skills")]
+        for path in dirs:
+            if os.path.isdir(path):
+                QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+                return
+        QMessageBox.information(self, "技能目录", "本机没找到常见技能目录，技能名可以直接手打。")
 
-    # —— 页 3：输出 ——
-    def _page_output(self):
-        page = QWidget()
-        form = QFormLayout(page)
-        emits = self.node.get("emits") or {}
-        self.emits_check = QCheckBox("这条规则跑完会发出事件，放行下游")
-        self.emits_check.setChecked(bool(emits))
-        self.emits_check.stateChanged.connect(lambda _: self._refresh_raw())
-        form.addRow("发事件", self.emits_check)
-        self.emit_source_combo = _combo(self._source_items, emits.get("source", ""))
-        self.emit_types_edit = QLineEdit(", ".join(rg._types(emits.get("types"))))
-        self.emit_types_edit.setPlaceholderText("dev.setupped")
-        self.emit_types_edit.textChanged.connect(self._refresh_raw)
-        form.addRow("发出 source", self.emit_source_combo)
-        form.addRow("发出 types", self.emit_types_edit)
-        self.downstream_label = QLabel("")
-        self.downstream_label.setWordWrap(True)
-        self.downstream_label.setProperty("role", "secondary")
-        form.addRow("下游会接到", self.downstream_label)
-
-        tell = self.node.get("tell", "")
-        self.tell_combo = QComboBox()
-        for value, label in rg.TELL_VALUES.items():
-            self.tell_combo.addItem(label, value)
-        self.tell_combo.setCurrentIndex(max(0, self.tell_combo.findData(tell)))
-        self.tell_combo.currentIndexChanged.connect(self._refresh_raw)
-        form.addRow("什么时候告诉你", self.tell_combo)
-        self.tell_hint = QLabel("")
-        self.tell_hint.setProperty("role", "secondary")
-        form.addRow("", self.tell_hint)
-
-        self.channels_list = QListWidget()
-        self.channels_list.setMaximumHeight(110)
-        checked = set(self.node.get("channels") or [])
-        for key, label in self._channel_items:
-            item = QListWidgetItem(label)
-            item.setData(Qt.UserRole, key)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if key in checked else Qt.Unchecked)
-            self.channels_list.addItem(item)
-        self.channels_list.itemChanged.connect(lambda _: self._refresh_raw())
-        form.addRow("发到哪些通道", self.channels_list)
-        self._refresh_downstream()
-        return page
-
-    def _refresh_downstream(self):
-        src = _selected_key(self.emit_source_combo)
-        types = [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]
-        if not self.emits_check.isChecked() or not types:
-            self.downstream_label.setText("（没开发事件，或没填类型）")
-            return
-        hits = []
-        for rule in (self.data.get("rules") or []):
-            when = rule.get("when") or {}
-            if when.get("cron"):
-                continue
-            if when.get("source") and src and when["source"] != src:
-                continue
-            want = rg._types(when.get("types"))
-            if rg._patterns_match(types, want):
-                hits.append(rule.get("name", ""))
-        self.downstream_label.setText("、".join(hits) if hits else "⚠ 现在没有任何规则接这个事件")
-
-    # —— 页 4：提示词 ——
+    # —— 步 4：提示词 ——
     def _page_prompt(self):
         page = QWidget()
         box = QVBoxLayout(page)
@@ -347,6 +537,9 @@ class RuleDialog(QDialog):
         ph = QLabel("可用占位符：{prompt} {subject} {id} {answers} {chosen} {type} {summary} {detail}")
         ph.setProperty("role", "secondary")
         box.addWidget(ph)
+        go_skill = PushButton("← 去技能页")
+        go_skill.clicked.connect(lambda: self._goto("skill"))
+        box.addWidget(go_skill)
         return page
 
     def _insert_snippet(self):
@@ -358,40 +551,272 @@ class RuleDialog(QDialog):
             cursor.insertText(text)
             self.prompt_edit.setTextCursor(cursor)
 
-    # —— 页 5：高级 ——
-    def _page_advanced(self):
+    # —— 步 5：事件输出 ——
+    def _page_output(self):
         page = QWidget()
-        form = QFormLayout(page)
-        self.group_edit = QLineEdit(self.node.get("group", "") or "")
-        self.group_edit.setPlaceholderText("同组名共享并发额度，如 dev-pipeline")
-        form.addRow("组 group", self.group_edit)
-        self.parallel_spin = QSpinBox()
-        self.parallel_spin.setRange(0, 20)
-        self.parallel_spin.setValue(int(self.node.get("parallel") or 0))
-        self.parallel_spin.setToolTip("按事件 subject 分事项并行；0 表示不写这个字段")
-        form.addRow("并行 parallel", self.parallel_spin)
-        self.max_spin = QSpinBox()
-        self.max_spin.setRange(0, 20)
-        self.max_spin.setValue(int(self.node.get("maxActive") or 0))
-        self.max_spin.setToolTip("同组同时最多几轮在跑；0 表示不写")
-        form.addRow("同时在跑上限 maxActive", self.max_spin)
-        hint = QLabel("parallel / maxActive 要配合 group 才有意义；画布节点上会显示这些徽标。")
-        hint.setProperty("role", "secondary")
-        hint.setWordWrap(True)
-        form.addRow("", hint)
+        box = QVBoxLayout(page)
         form = QFormLayout()
-        form.addRow("本节点 JSON 预览", QLabel("随表单实时更新"))
-        self.raw_preview = QPlainTextEdit()
-        self.raw_preview.setReadOnly(True)
-        self.raw_preview.setProperty("role", "mono")
-        self.raw_preview.setMinimumHeight(200)
-        form.addRow(self.raw_preview)
-        for widget in (self.group_edit,):
-            widget.textChanged.connect(lambda _: self._refresh_raw())
-        self.parallel_spin.valueChanged.connect(lambda _: self._refresh_raw())
-        self.max_spin.valueChanged.connect(lambda _: self._refresh_raw())
+        emits = self.node.get("emits") or {}
+        self.emits_check = QCheckBox("这条规则跑完会发出事件，放行下游")
+        self.emits_check.setChecked(bool(emits))
+        self.emits_check.stateChanged.connect(lambda _: (self._refresh_visibility(), self._refresh_raw()))
+        form.addRow("发事件", self.emits_check)
+
+        self.emit_source_combo = _combo(self._source_items, emits.get("source", ""))
+        source_row = QHBoxLayout()
+        source_row.addWidget(self.emit_source_combo, 1)
+        add_source = PushButton("＋Source")
+        add_source.clicked.connect(lambda: self._open_definitions("sources"))
+        source_row.addWidget(add_source)
+        form.addRow("发出 source", source_row)
+
+        self.emit_types_edit = QLineEdit(", ".join(rg._types(emits.get("types"))))
+        self.emit_types_edit.setPlaceholderText("dev.setupped")
+        self.emit_types_edit.textChanged.connect(self._refresh_raw)
+        types_row = QHBoxLayout()
+        types_row.addWidget(self.emit_types_edit, 1)
+        find_event = PushButton("查事件目录")
+        find_event.clicked.connect(lambda: self._open_definitions("events"))
+        types_row.addWidget(find_event)
+        form.addRow("发出 types", types_row)
+
+        self.downstream_label = QLabel("")
+        self.downstream_label.setWordWrap(True)
+        self.downstream_label.setProperty("role", "secondary")
+        form.addRow("下游会接到", self.downstream_label)
+        box.addLayout(form)
+        box.addStretch(1)
         return page
 
+    def _refresh_downstream(self):
+        src = _selected_key(self.emit_source_combo)
+        types = [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]
+        if not self.emits_check.isChecked() or not types:
+            self.downstream_label.setText("（没开发事件，或没填类型）")
+            return
+        hits = []
+        for rule in (self.data.get("rules") or []):
+            when = rule.get("when") or {}
+            if when.get("cron"):
+                continue
+            if when.get("source") and src and when["source"] != src:
+                continue
+            want = rg._types(when.get("types"))
+            if rg._patterns_match(types, want):
+                hits.append(rule.get("name", ""))
+        self.downstream_label.setText("、".join(hits) if hits else "⚠ 现在没有任何规则接这个事件")
+
+    # —— 步 6：通知 ——
+    def _page_notify(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        form = QFormLayout()
+        tell = self.node.get("tell", "")
+        self.tell_combo = QComboBox()
+        for value, label in rg.TELL_VALUES.items():
+            self.tell_combo.addItem(label, value)
+        self.tell_combo.setCurrentIndex(max(0, self.tell_combo.findData(tell)))
+        self.tell_combo.currentIndexChanged.connect(self._refresh_raw)
+        form.addRow("什么时候告诉你", self.tell_combo)
+        self.tell_hint = QLabel("")
+        self.tell_hint.setProperty("role", "secondary")
+        form.addRow("", self.tell_hint)
+
+        self.channels_list = QListWidget()
+        self.channels_list.setMaximumHeight(110)
+        checked = set(self.node.get("channels") or [])
+        for key, label in self._channel_items:
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, key)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if key in checked else Qt.Unchecked)
+            self.channels_list.addItem(item)
+        self.channels_list.itemChanged.connect(lambda _: self._refresh_raw())
+        form.addRow("发到哪些通道", self.channels_list)
+        box.addLayout(form)
+        row = QHBoxLayout()
+        add_channel = PushButton("＋Channel")
+        add_channel.clicked.connect(lambda: self._open_definitions("channels"))
+        edit_ask = PushButton("设置 askFirst")
+        edit_ask.setToolTip("askFirst 是全局配置，不属于单个节点")
+        edit_ask.clicked.connect(self._edit_askfirst)
+        row.addWidget(add_channel)
+        row.addWidget(edit_ask)
+        row.addStretch(1)
+        box.addLayout(row)
+        box.addStretch(1)
+        return page
+
+    # —— 可见性、步骤状态与关联入口 ——
+    def _on_step_changed(self, row):
+        if row < 0:
+            return
+        self.stack.setCurrentIndex(int(self.step_list.item(row).data(Qt.UserRole)))
+
+    def _goto(self, key):
+        for row in range(self.step_list.count()):
+            item = self.step_list.item(row)
+            if item.data(Qt.UserRole + 1) == key and not self.step_list.isRowHidden(row):
+                self.step_list.setCurrentRow(row)
+                return
+
+    def _agent_definition(self):
+        agent_id = _selected_key(self.agent_combo)
+        value = (self.data.get("agents") or {}).get(agent_id)
+        return (agent_id, value if isinstance(value, dict) else {})
+
+    def _refresh_visibility(self):
+        if self._loading:
+            return
+        _, agent = self._agent_definition()
+        use = str(agent.get("use") or "")
+        if use == "command":
+            command = agent.get("command") or []
+            if isinstance(command, str):
+                command = [command]
+            takes_prompt = any("{prompt}" in str(part) for part in command)
+            self._show_skill = False
+            self._show_prompt = takes_prompt
+        else:
+            self._show_skill = True
+            self._show_prompt = True
+
+        trigger = self.trigger_combo.currentData()
+        self.cron_group.setVisible(trigger == "cron")
+        self.event_group.setVisible(trigger == "event")
+        self._show_output = trigger != "elsewhere"
+
+        # 字段重新可见就等于撤销了之前的清理：控件里还留着原值，照常写回。
+        for key, shown in (("skill", self._show_skill), ("prompt", self._show_prompt),
+                           ("emits", self._show_output)):
+            if shown:
+                self._cleared.discard(key)
+
+        visible = {"trigger": True, "execute": True, "skill": self._show_skill,
+                   "prompt": self._show_prompt, "output": self._show_output, "notify": True}
+        for row, (key, _) in enumerate(self.STEPS):
+            self.step_list.setRowHidden(row, not visible[key])
+        current = self.step_list.currentRow()
+        if current >= 0 and self.step_list.isRowHidden(current):
+            first = next((i for i in range(self.step_list.count())
+                          if not self.step_list.isRowHidden(i)), 0)
+            self.step_list.setCurrentRow(first)
+        self._refresh_step_labels()
+        self._refresh_badges()
+        self._refresh_orphans()
+
+    def _refresh_step_labels(self):
+        checked_channels = any(self.channels_list.item(i).checkState() == Qt.Checked
+                               for i in range(self.channels_list.count()))
+        marks = {
+            "trigger": bool(self.trigger_combo.currentData()),
+            "execute": bool(_selected_key(self.agent_combo)),
+            "skill": bool(_selected_key(self.skill_combo)),
+            "prompt": bool(self.prompt_edit.toPlainText().strip()),
+            "output": bool(self.emits_check.isChecked() and
+                           [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]),
+            "notify": bool(self.tell_combo.currentData() or checked_channels),
+        }
+        for row, (key, label) in enumerate(self.STEPS):
+            if self.step_list.isRowHidden(row):
+                text = f"{label} · 不适用"
+            else:
+                text = f"{label}  {'✓' if marks[key] else '·'}"
+            if self.step_list.item(row).text() != text:
+                self.step_list.item(row).setText(text)
+
+    def _refresh_badges(self):
+        trigger = self.trigger_combo.currentData()
+        self.trigger_badge.setText({"cron": "⏱ 定时", "event": "⚡ 事件",
+                                    "elsewhere": "↗ 外部任务"}.get(trigger, ""))
+        _, agent = self._agent_definition()
+        use = str(agent.get("use") or "")
+        if use:
+            suffix = " · 固定脚本" if use == "command" else ""
+            self.agent_badge.setText(f"Agent: {use}{suffix}")
+        else:
+            self.agent_badge.setText("Agent: 未选")
+
+    def _rebuild_definition_controls(self):
+        master = self.master or self.data
+        agents = [(k, f"{k} — {(v.get('name') if isinstance(v, dict) else '') or ''}")
+                  for k, v in ws.definition_items(master, self.state, "agents")]
+        sources = [(k, f"{k} — {(v.get('name') if isinstance(v, dict) else '') or ''}")
+                   for k, v in ws.definition_items(master, self.state, "sources")]
+        channels = [(k, f"{k} — {(v.get('name') if isinstance(v, dict) else '') or ''}")
+                    for k, v in ws.definition_items(master, self.state, "channels")]
+        current_agent = _selected_key(self.agent_combo)
+        current_source = _selected_key(self.source_combo)
+        current_emit = _selected_key(self.emit_source_combo)
+        _refill_combo(self.agent_combo, agents, current_agent)
+        _refill_combo(self.source_combo, sources, current_source)
+        _refill_combo(self.emit_source_combo, sources, current_emit)
+        self._agent_items, self._source_items, self._channel_items = agents, sources, channels
+
+        checked = {self.channels_list.item(i).data(Qt.UserRole)
+                   for i in range(self.channels_list.count())
+                   if self.channels_list.item(i).checkState() == Qt.Checked}
+        self.channels_list.blockSignals(True)
+        self.channels_list.clear()
+        for key, label in channels:
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, key)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if key in checked else Qt.Unchecked)
+            self.channels_list.addItem(item)
+        self.channels_list.blockSignals(False)
+
+    def _open_definitions(self, kind):
+        from .definitions import DefinitionDrawer  # 局部 import，避开 PathField 的循环依赖
+        drawer = DefinitionDrawer(self, self.master or self.data, self.state)
+        if not drawer.exec():
+            return
+        self.state = drawer.values()
+        if self._globals:
+            self._globals("definitions", self.state)
+        self._rebuild_definition_controls()
+        chosen = drawer.chosen
+        if not chosen:
+            self._refresh_visibility()
+            self._refresh_raw()
+            return
+        key, chosen_kind = chosen.get("id", ""), chosen.get("kind", "")
+        if chosen_kind == "agents":
+            index = self.agent_combo.findData(key)
+            if index >= 0:
+                self.agent_combo.setCurrentIndex(index)
+            else:
+                self.agent_combo.setEditText(key)
+        elif chosen_kind == "channels":
+            for i in range(self.channels_list.count()):
+                if self.channels_list.item(i).data(Qt.UserRole) == key:
+                    self.channels_list.item(i).setCheckState(Qt.Checked)
+        elif chosen_kind == "sources":
+            self.source_combo.setEditText(key)
+            self.emit_source_combo.setEditText(key)
+        elif chosen_kind == "events":
+            source, event_type = (chosen.get("item") or {}).get("source", ""), \
+                                (chosen.get("item") or {}).get("type", "")
+            self.source_combo.setEditText(source)
+            self.types_edit.setText(event_type)
+            self.emit_source_combo.setEditText(source)
+            self.emit_types_edit.setText(event_type)
+            self.emits_check.setChecked(True)
+        self._refresh_visibility()
+        self._refresh_raw()
+
+    def _edit_askfirst(self):
+        current = self.data.get("askFirst") or []
+        dialog = AskFirstDialog(self, current)
+        if not dialog.exec():
+            return
+        values = dialog.values()
+        self.data["askFirst"] = values
+        if self._globals:
+            self._globals("askFirst", values)
+        self.status.setText(f"askFirst 已改成 {len(values)} 条（全局配置，随规则页保存）。")
+
+    # —— 汇总 ——
     def _refresh_raw(self):
         if self._loading or not hasattr(self, "raw_preview"):
             return
@@ -403,16 +828,22 @@ class RuleDialog(QDialog):
         except Exception:
             pass
         if hasattr(self, "tell_combo"):
-            value = self.tell_combo.currentData()
-            self.tell_hint.setText(rg.TELL_VALUES.get(value, ""))
+            self.tell_hint.setText(rg.TELL_VALUES.get(self.tell_combo.currentData(), ""))
+        self._refresh_visibility()
 
-    # —— 汇总 ——
     def result_node(self):
         node = dict(self.node)
         node["name"] = self.name_edit.text().strip()
         node["to"] = _selected_key(self.agent_combo)
         node["cwd"] = self.cwd_edit.text().strip()
-        node["skill"] = _selected_key(self.skill_combo)
+        # 隐藏的页不写回：原值原样带走，避免保存时静默清空。
+        if self._show_skill:
+            node["skill"] = _selected_key(self.skill_combo)
+        if self._show_prompt:
+            node["prompt"] = self.prompt_edit.toPlainText()
+        # 显式清理的孤立字段才真的移除（只改副本，self.node 不动）。
+        for key in self._cleared:
+            node.pop(key, None)
         trigger = self.trigger_combo.currentData()
         if trigger == "cron":
             node["when"] = {"cron": self.cron_edit.text().strip()}
@@ -423,16 +854,16 @@ class RuleDialog(QDialog):
                             "types": [t.strip() for t in self.types_edit.text().split(",") if t.strip()]}
         node["trigger"] = trigger
         node["is_elsewhere"] = trigger == "elsewhere"
-        if self.emits_check.isChecked():
-            node["emits"] = {"source": _selected_key(self.emit_source_combo),
-                             "types": [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]}
-        else:
-            node["emits"] = None
+        if self._show_output:
+            if self.emits_check.isChecked():
+                node["emits"] = {"source": _selected_key(self.emit_source_combo),
+                                 "types": [t.strip() for t in self.emit_types_edit.text().split(",") if t.strip()]}
+            else:
+                node["emits"] = None
         node["tell"] = self.tell_combo.currentData() or ""
         node["channels"] = [self.channels_list.item(i).data(Qt.UserRole)
                             for i in range(self.channels_list.count())
                             if self.channels_list.item(i).checkState() == Qt.Checked]
-        node["prompt"] = self.prompt_edit.toPlainText()
         node["group"] = self.group_edit.text().strip()
         node["parallel"] = self.parallel_spin.value() or None
         node["maxActive"] = self.max_spin.value() or None
@@ -449,7 +880,7 @@ class RuleDialog(QDialog):
             problems.append("cron 不合法")
         if node["trigger"] == "event" and not node["when"].get("types"):
             problems.append("事件规则没写 types")
-        if node["emits"] and not node["emits"].get("types"):
+        if node.get("emits") and not node["emits"].get("types"):
             problems.append("发事件没写 types")
         if problems:
             self.status.setText("✗ " + "；".join(problems))
