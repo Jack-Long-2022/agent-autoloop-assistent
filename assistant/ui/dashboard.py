@@ -5,9 +5,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel,
                                QPlainTextEdit, QTableWidgetItem,
                                QVBoxLayout, QWidget)
-from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton, TableWidget
+from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton
 
 from .collapsible import Collapsible
+from .compact_table import CompactTable
 from .log_panel import LogPanel
 from .rule_forms import PauseDialog
 
@@ -42,6 +43,8 @@ class Dashboard(QWidget):
         super().__init__()
         self.window = window
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
 
         self.tiles = QHBoxLayout()
         layout.addLayout(self.tiles)
@@ -56,33 +59,33 @@ class Dashboard(QWidget):
             return section
 
         self.rules_section = make_section("规则")
-        self.rules_table = TableWidget()
+        self.rules_table = CompactTable(row_height=36)
         self.rules_table.setColumnCount(8)
         self.rules_table.setHorizontalHeaderLabels(["规则", "Agent", "接什么", "排队", "在跑", "今天做完", "花费", "操作"])
         self.rules_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.rules_table.horizontalHeader().setStretchLastSection(True)
-        self.rules_table.setEditTriggers(TableWidget.NoEditTriggers)
+        self.rules_table.setEditTriggers(CompactTable.NoEditTriggers)
         self.rules_table.verticalHeader().setVisible(False)
         self.rules_section.content_layout().addWidget(self.rules_table)
 
         self.runs_section = make_section("最近轮次（点一行看时间线）")
-        self.runs_table = TableWidget()
+        self.runs_table = CompactTable(row_height=36)
         self.runs_table.setColumnCount(6)
         self.runs_table.setHorizontalHeaderLabels(["#", "规则", "状态", "什么时候", "结果 / 原因", "操作"])
         self.runs_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.runs_table.horizontalHeader().setStretchLastSection(True)
-        self.runs_table.setEditTriggers(TableWidget.NoEditTriggers)
+        self.runs_table.setEditTriggers(CompactTable.NoEditTriggers)
         self.runs_table.verticalHeader().setVisible(False)
         self.runs_table.cellClicked.connect(self.on_run_clicked)
         self.runs_section.content_layout().addWidget(self.runs_table)
 
         self.agents_section = make_section("谁在线")
-        self.agents_table = TableWidget()
+        self.agents_table = CompactTable()
         self.agents_table.setColumnCount(3)
         self.agents_table.setHorizontalHeaderLabels(["名字", "身份", "今日做完"])
         self.agents_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.agents_table.horizontalHeader().setStretchLastSection(True)
-        self.agents_table.setEditTriggers(TableWidget.NoEditTriggers)
+        self.agents_table.setEditTriggers(CompactTable.NoEditTriggers)
         self.agents_table.verticalHeader().setVisible(False)
         self.agents_section.content_layout().addWidget(self.agents_table)
         self._rebalance()
@@ -96,6 +99,8 @@ class Dashboard(QWidget):
         frame = QFrame()
         frame.setProperty("role", "tile")
         box = QVBoxLayout(frame)
+        box.setContentsMargins(6, 4, 6, 4)
+        box.setSpacing(2)
         number = QLabel(str(num))
         role = "big" if big else "number"
         number.setProperty("role", role if tone == "metric" else f"{role}-{tone}")

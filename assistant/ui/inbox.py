@@ -1,9 +1,10 @@
 # 收件箱：通道线程推来的开卡等你拍板（选项 / 自己的话 / 结案）；答完的进「最近处理」。
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QInputDialog, QLabel,
                                QScrollArea, QTableWidgetItem, QVBoxLayout, QWidget)
-from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton, TableWidget
+from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton
 
 from .. import env
+from .compact_table import CompactTable
 from .dashboard import when
 
 DEFAULT_RESOLVE_REASON = "不需要关注了"
@@ -20,6 +21,8 @@ class CardFrame(QFrame):
         self.option_buttons = []
         self._option_labels = []
         box = QVBoxLayout(self)
+        box.setContentsMargins(8, 6, 8, 6)
+        box.setSpacing(4)
 
         head = QLabel(f"<b>{card.get('title', '')}</b>"
                       f" 来源：{card.get('rule') or ''} · {when(card.get('createdAt'))}")
@@ -185,19 +188,23 @@ class Inbox(QWidget):
         self.window = window
         self.known = set()
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
         layout.addWidget(QLabel("等你拍板（点选项，或写你自己的话）"))
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.cards_host = QWidget()
         self.cards_layout = QVBoxLayout(self.cards_host)
+        self.cards_layout.setContentsMargins(4, 4, 4, 4)
+        self.cards_layout.setSpacing(4)
         self.cards_layout.addStretch()
         self.scroll.setWidget(self.cards_host)
         layout.addWidget(self.scroll, 3)
         layout.addWidget(QLabel("最近处理"))
-        self.recent = TableWidget()
+        self.recent = CompactTable()
         self.recent.setColumnCount(3)
         self.recent.setHorizontalHeaderLabels(["标题", "状态", "时间"])
-        self.recent.setEditTriggers(TableWidget.NoEditTriggers)
+        self.recent.setEditTriggers(CompactTable.NoEditTriggers)
         self.recent.verticalHeader().setVisible(False)
         layout.addWidget(self.recent, 2)
 

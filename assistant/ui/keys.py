@@ -3,9 +3,10 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QLabel, QMessageBox,
                                QTableWidgetItem, QVBoxLayout, QWidget)
-from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton, TableWidget
+from qfluentwidgets import FluentIcon, LineEdit, PrimaryPushButton, PushButton
 
 from .. import cli
+from .compact_table import CompactTable
 
 KINDS = ["source", "worker", "channel", "owner"]
 
@@ -15,13 +16,15 @@ class Keys(QWidget):
         super().__init__()
         self.window = window
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
         layout.addWidget(QLabel("访问密钥（secrets.env 和外部系统凭据不在这里，改那些用命令行；新发的密钥只显示这一次，存好）"))
-        self.table = TableWidget()
+        self.table = CompactTable()
         self.table.setColumnCount(4)
         self.table.setHorizontalHeaderLabels(["种类", "名字", "创建时间", ""])
-        self.table.setEditTriggers(TableWidget.NoEditTriggers)
+        self.table.setEditTriggers(CompactTable.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
-        layout.addWidget(self.table)
+        layout.addWidget(self.table, 1)
         actions = QHBoxLayout()
         refresh = PushButton(FluentIcon.BRUSH, "刷新")
         refresh.clicked.connect(self.refresh)
@@ -31,7 +34,6 @@ class Keys(QWidget):
         actions.addWidget(new_key)
         actions.addStretch()
         layout.addLayout(actions)
-        layout.addStretch()
         self.refresh()
 
     def refresh(self):

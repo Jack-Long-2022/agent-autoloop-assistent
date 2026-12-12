@@ -3,7 +3,7 @@ from PySide6.QtCore import QProcess
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidgetItem, QPlainTextEdit,
                                QVBoxLayout, QWidget)
-from qfluentwidgets import LineEdit, ListWidget, SearchLineEdit
+from qfluentwidgets import LineEdit, ListWidget, SearchLineEdit, setCustomStyleSheet
 
 from .. import cli
 from ..manual import manual
@@ -18,6 +18,8 @@ class Desk(QWidget):
         self.window = window
         self.process = None
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
         self.sections = []
 
         def make_section(title):
@@ -44,7 +46,14 @@ class Desk(QWidget):
         self.search.textChanged.connect(self.draw_manual)
         self.manual_section.content_layout().addWidget(self.search)
         bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 4, 0, 0)
+        bottom.setSpacing(4)
         self.list = ListWidget()
+        list_style = """
+            ListWidget::item { height: 24px; padding: 0 6px; }
+            ListWidget::item:selected { color: palette(text); }
+        """
+        setCustomStyleSheet(self.list, list_style, list_style)
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
         bottom.addWidget(self.list, 3)

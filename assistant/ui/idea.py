@@ -21,9 +21,12 @@ class Idea(QWidget):
         super().__init__()
         self.window = window
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
         layout.addWidget(QLabel("发一条想法给中台（类型和对象必填；对象同一件事用同一个，后续并进同一事项）"))
         self.settings = QSettings("agent-autoloop", "assistant")
         form = QFormLayout()
+        form.setVerticalSpacing(4)
         self.type_input = LineEdit()
         self.type_input.setPlaceholderText("比如 try.idea（候选来自规则的匹配模式，把 * 换成你的词）")
         self.type_input.setCompleter(QCompleter([], self))

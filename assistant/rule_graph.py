@@ -7,6 +7,7 @@
 # 3. 四类协议节点（定时 / 事件 / 采集转发 / 外部任务）只是新建时的模板，
 #    节点真正的类型由 when 决定，emits 单独作为一个输出口。
 import datetime
+from collections import deque
 
 from .palette import value as palette_value
 import fnmatch
@@ -106,13 +107,18 @@ def _types(value):
     return [value] if isinstance(value, str) else list(value)
 
 
-def _patterns_match(emitted_types, wanted_types):
-    """双向通配匹配：emits 写 dev.ticket-done，下游写 dev.* 也算连上。"""
+def _matching_types(emitted_types, wanted_types):
     for emitted in emitted_types:
         for wanted in wanted_types:
-            if fnmatch.fnmatch(emitted, wanted) or fnmatch.fnmatch(wanted, emitted):
-                return True
-    return False
+            if fnmatch.fnmatch(wanted, emitted):
+                yield wanted
+            elif fnmatch.fnmatch(emitted, wanted):
+                yield emitted
+
+
+def _patterns_match(emitted_types, wanted_types):
+    """双向通配匹配：emits 写 dev.ticket-done，下游写 dev.* 也算连上。"""
+    return next(_matching_types(emitted_types, wanted_types), None) is not None
 
 
 def derive_edges(nodes, sources=None):
@@ -136,15 +142,16 @@ def derive_edges(nodes, sources=None):
             if want_source and src and want_source != src:
                 continue
             want_types = _types(when.get("types"))
-            if not _patterns_match(out_types, want_types):
+            matching = list(dict.fromkeys(_matching_types(out_types, want_types)))
+            if not matching:
                 continue
             targets.append(other)
             edges.append({
                 "from": node["id"],
                 "to": other["id"],
                 "source": src,
-                "types": out_types,
-                "label": ", ".join(out_types) or src or "事件",
+                "types": matching,
+                "label": ", ".join(matching) or src or "事件",
             })
         if not targets:
             dangling.append({"node": node["id"], "name": node["name"], "source": src,
@@ -155,26 +162,30 @@ def derive_edges(nodes, sources=None):
 
 
 def find_cycles(nodes, edges):
-    adj = {}
+    adj, destinations = {}, set()
     for edge in edges:
         adj.setdefault(edge["from"], []).append(edge["to"])
-    index = {n["id"]: i for i, n in enumerate(nodes)}
-    seen, stack, cycles = set(), [], []
-
-    def visit(nid):
-        if nid in stack:
-            cycles.append(stack[stack.index(nid):] + [nid])
-            return
+        destinations.add(edge["to"])
+    starts = sorted((node["id"] for node in nodes), key=destinations.__contains__)
+    seen, active, cycles = set(), {}, []
+    for nid in starts:
         if nid in seen:
-            return
+            continue
+        stack = [(nid, iter(adj.get(nid, ())))]
         seen.add(nid)
-        stack.append(nid)
-        for nxt in adj.get(nid, []):
-            visit(nxt)
-        stack.pop()
-
-    for node in nodes:
-        visit(node["id"])
+        active[nid] = 0
+        while stack:
+            current, neighbors = stack[-1]
+            nxt = next(neighbors, None)
+            if nxt is None:
+                stack.pop()
+                del active[current]
+            elif nxt in active:
+                cycles.append([member for member, _ in stack[active[nxt]:]] + [nxt])
+            elif nxt not in seen:
+                seen.add(nxt)
+                active[nxt] = len(stack)
+                stack.append((nxt, iter(adj.get(nxt, ()))))
     return cycles
 
 
@@ -237,10 +248,14 @@ def load_layout(rules_path):
         return {}
 
 
+def layout_positions(graph):
+    return {n["name"]: {"x": round(n.get("x", 0), 1), "y": round(n.get("y", 0), 1)}
+            for n in graph["nodes"]}
+
+
 def save_layout(rules_path, graph):
     """坐标单独存，绝不写进 rules.json（引擎 check 不认识私有字段）。"""
-    positions = {n["name"]: {"x": round(n.get("x", 0), 1), "y": round(n.get("y", 0), 1)}
-                 for n in graph["nodes"]}
+    positions = layout_positions(graph)
     path = layout_path(rules_path)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -300,6 +315,79 @@ def auto_layout(graph, columns=4, cell_w=300, cell_h=152, margin=50):
         node["x"] = margin + (i % columns) * cell_w
         node["y"] = margin + (i // columns) * cell_h
     return graph
+
+
+def arrange_by_trigger(graph, cell_w, cell_h):
+    """按触发深度分列，返回节点 id 到新坐标的映射。"""
+    nodes, edges = graph["nodes"], graph["edges"]
+    order = {node["id"]: i for i, node in enumerate(nodes)}
+    parents = {nid: [] for nid in order}
+    children = {nid: [] for nid in order}
+    for edge in edges:
+        src, dst = edge["from"], edge["to"]
+        parents[dst].append(src)
+        children[src].append(dst)
+
+    # 从入口开始识别回边。回边继续显示，但不参与计算纵列。
+    feedback = {(loop[-2], loop[-1]) for loop in graph["loops"]}
+    indegree = {nid: sum((src, nid) not in feedback for src in incoming)
+                for nid, incoming in parents.items()}
+    depth = dict.fromkeys(order, 0)
+    queue = deque(nid for nid in order if not indegree[nid])
+    while queue:
+        src = queue.popleft()
+        for dst in children[src]:
+            if (src, dst) in feedback:
+                continue
+            depth[dst] = max(depth[dst], depth[src] + 1)
+            indegree[dst] -= 1
+            if not indegree[dst]:
+                queue.append(dst)
+
+    components, isolated = [], []
+    remaining = set(order)
+    for nid in order:
+        if nid not in remaining:
+            continue
+        remaining.remove(nid)
+        if not parents[nid] and not children[nid]:
+            isolated.append(nid)
+            continue
+        stack, layers = [nid], {}
+        while stack:
+            member = stack.pop()
+            layers.setdefault(depth[member], []).append(member)
+            for neighbor in parents[member] + children[member]:
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    stack.append(neighbor)
+        components.append(layers)
+
+    components.sort(key=len, reverse=True)
+    max_columns = max(4, max(map(len, components), default=0))
+    positions = {}
+    column = row = row_height = 0
+    for layers in components:
+        width = len(layers)
+        height = max(map(len, layers.values()))
+        if column + width > max_columns:
+            column, row, row_height = 0, row + row_height, 0
+        for rank, layer in sorted(layers.items()):
+            # 同列节点尽量靠近它们的上游，减少交叉线。
+            def parent_row(nid):
+                ys = [positions[src][1] for src in parents[nid] if (src, nid) not in feedback]
+                return (sum(ys) / len(ys) if ys else 0, order[nid])
+
+            top = row + (height - len(layer)) / 2
+            for i, nid in enumerate(sorted(layer, key=parent_row)):
+                positions[nid] = ((column + rank) * cell_w, (top + i) * cell_h)
+        column += width
+        row_height = max(row_height, height)
+
+    for i, nid in enumerate(isolated):
+        line, col = divmod(i, 4)
+        positions[nid] = (col * cell_w, (row + row_height + line) * cell_h)
+    return positions
 
 
 def ensure_layout(graph, positions=None):

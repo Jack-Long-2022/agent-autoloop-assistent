@@ -30,7 +30,7 @@ class TabStrip(QWidget):
         self._labels = []
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(8)
+        box.setSpacing(4)
         box.addWidget(self.nav)
         box.addWidget(self.stack, 1)
 
@@ -113,7 +113,7 @@ class MainWindow(QMainWindow):
         self.setStatusBar(self.status)
         self.conn_label = QLabel("连接中…")
         _set_role(self.conn_label, "idle")
-        self.status.addWidget(self.conn_label)
+        self.status.addPermanentWidget(self.conn_label)
 
         self._done.connect(self._dispatch)
         self._fail.connect(self._dispatch_fail)

@@ -2,7 +2,7 @@
 # 交互：四类节点从左侧面板拖进来；拖节点改位置；从右侧输出口拖到别的节点左侧输入口 = 连线，
 #      连线会真的写回 emits / when；滚轮缩放、中键平移、搜索高亮、右键菜单。
 from PySide6.QtCore import (QMimeData, QPointF, QRectF, QSize, Qt, Signal)
-from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF,
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF,
                            QTransform)
 from PySide6.QtWidgets import (QGraphicsItem, QGraphicsObject, QGraphicsPathItem,
                                QGraphicsScene, QGraphicsView, QListWidget, QListWidgetItem, QMenu)
@@ -125,17 +125,41 @@ class NodeItem(QGraphicsObject):
 
 
 class EdgeItem(QGraphicsItem):
-    def __init__(self, start, end, label, loop=False):
+    def __init__(self, start, end, label, return_y=None):
         super().__init__()
-        self.start, self.end, self.label, self.loop = start, end, label, loop
+        self.loop = return_y is not None
         self.setZValue(1)
         self._font = QFont("Microsoft YaHei UI", 8)
+        sx, sy, ex, ey = start.x(), start.y(), end.x(), end.y()
+        self._path = QPainterPath(start)
+        if self.loop:
+            # 从卡片两侧的空隙绕到上方，箭头仍从左边进入目标。
+            radius = 8
+            right, left = sx + 24, ex - 24
+            self._path.lineTo(right - radius, sy)
+            self._path.quadTo(right, sy, right, sy - radius)
+            self._path.lineTo(right, return_y + radius)
+            self._path.quadTo(right, return_y, right - radius, return_y)
+            self._path.lineTo(left + radius, return_y)
+            self._path.quadTo(left, return_y, left, return_y + radius)
+            self._path.lineTo(left, ey - radius)
+            self._path.quadTo(left, ey, left + radius, ey)
+            self._path.lineTo(end)
+            label_y = return_y - 10
+        else:
+            dx = max(60, abs(ex - sx) * 0.45)
+            self._path.cubicTo(QPointF(sx + dx, sy), QPointF(ex - dx, ey), end)
+            label_y = (sy + ey) / 2 - 10
+        self._arrow = QPolygonF([end, QPointF(ex - 9, ey - 4.5), QPointF(ex - 9, ey + 4.5)])
+        metrics = QFontMetricsF(self._font)
+        self._text = metrics.elidedText(label, Qt.ElideRight, 176)
+        width = metrics.horizontalAdvance(self._text) + 14
+        height = metrics.height() + 4
+        self._box = QRectF((sx + ex - width) / 2, label_y - height / 2, width, height)
+        self._bounds = self._path.boundingRect().united(self._arrow.boundingRect()).united(self._box)
 
     def boundingRect(self):
-        return QRectF(min(self.start.x(), self.end.x()) - 120,
-                      min(self.start.y(), self.end.y()) - 130,
-                      abs(self.end.x() - self.start.x()) + 240,
-                      abs(self.end.y() - self.start.y()) + 260)
+        return self._bounds.adjusted(-2, -2, 2, 2)
 
     def paint(self, painter, option, widget=None):
         painter.setRenderHint(QPainter.Antialiasing)
@@ -144,34 +168,17 @@ class EdgeItem(QGraphicsItem):
         if self.loop:
             pen.setStyle(Qt.DashLine)
         painter.setPen(pen)
-        sx, sy, ex, ey = self.start.x(), self.start.y(), self.end.x(), self.end.y()
-        dx = max(60, abs(ex - sx) * 0.45)
-        path = QPainterPath(self.start)
-        if self.loop:
-            path.cubicTo(QPointF(sx + 80, sy - 110), QPointF(ex - 80, ey - 110), self.end)
-        else:
-            path.cubicTo(QPointF(sx + dx, sy), QPointF(ex - dx, ey), self.end)
         painter.setBrush(Qt.NoBrush)
-        painter.drawPath(path)
-        # 箭头
-        tip = self.end
-        arrow = QPolygonF([QPointF(tip.x(), tip.y()),
-                           QPointF(tip.x() - 9, tip.y() - 4.5),
-                           QPointF(tip.x() - 9, tip.y() + 4.5)])
+        painter.drawPath(self._path)
         painter.setBrush(QBrush(color))
         painter.setPen(Qt.NoPen)
-        painter.drawPolygon(arrow)
-        # 事件类型标签
-        mid = QPointF((sx + ex) / 2, (sy + ey) / 2 - 10)
-        text = self.label if len(self.label) < 22 else self.label[:21] + "…"
-        width = min(painter.fontMetrics().horizontalAdvance(text) + 14, 190)
-        box = QRectF(mid.x() - width / 2, mid.y() - 10, width, 18)
+        painter.drawPolygon(self._arrow)
         painter.setBrush(QBrush(pc("edge.label.bg.loop") if self.loop else pc("edge.label.bg")))
         painter.setPen(QPen(pc("edge.label.border.loop") if self.loop else pc("edge.label.border")))
-        painter.drawRoundedRect(box, 4, 4)
+        painter.drawRoundedRect(self._box, 4, 4)
         painter.setPen(QPen(pc("edge.label.text.loop") if self.loop else pc("edge.label.text")))
         painter.setFont(self._font)
-        painter.drawText(box, Qt.AlignCenter, text)
+        painter.drawText(self._box, Qt.AlignCenter, self._text)
 
 
 class RuleScene(QGraphicsScene):
@@ -186,24 +193,22 @@ class RuleScene(QGraphicsScene):
         super().__init__(parent)
         self.setBackgroundBrush(QBrush(pc("canvas.bg")))
         self.node_items = {}
+        self.edge_items = []
         self.graph = None
         self._issues = []
         self._link_from = None
         self._link_line = None
         self._filter = ""
         self._dirty_edges = False
-        self.loop_edges = set()
 
     # —— 建图 ——
     def set_graph(self, graph, issues=None):
         self.clear()
         self.node_items = {}
+        self.edge_items = []
+        self._dirty_edges = False
         self.graph = graph
         self._issues = issues or []
-        self.loop_edges = set()
-        for cycle in graph.get("loops") or []:
-            for a, b in zip(cycle, cycle[1:]):
-                self.loop_edges.add((a, b))
         by_node = {}
         for issue in self._issues:
             by_node.setdefault(issue["node"], []).append(issue)
@@ -211,11 +216,20 @@ class RuleScene(QGraphicsScene):
             item = NodeItem(node, by_node.get(node["id"]))
             self.addItem(item)
             self.node_items[node["id"]] = item
+        loop_tops = {}
+        for cycle in graph.get("loops") or []:
+            top = min(self.node_items[nid].y() for nid in cycle)
+            for pair in zip(cycle, cycle[1:]):
+                loop_tops[pair] = min(top, loop_tops.get(pair, top))
         for edge in graph["edges"]:
             src, dst = self.node_items.get(edge["from"]), self.node_items.get(edge["to"])
             if src and dst:
-                self.addItem(EdgeItem(src.out_port(), dst.in_port(), edge["label"],
-                                      (edge["from"], edge["to"]) in self.loop_edges))
+                start, end = src.out_port(), dst.in_port()
+                top = loop_tops.get((edge["from"], edge["to"]))
+                return_y = top - 32 if top is not None and end.x() <= start.x() else None
+                item = EdgeItem(start, end, edge["label"], return_y)
+                self.addItem(item)
+                self.edge_items.append((item, src, dst))
         self.apply_filter()
 
     def set_issues(self, issues):
@@ -229,13 +243,15 @@ class RuleScene(QGraphicsScene):
             item.update()
 
     def apply_filter(self):
-        for nid, item in self.node_items.items():
-            node = next((n for n in self.graph["nodes"] if n["id"] == nid), None)
-            ok = bool(node) and (not self._filter or self._filter.lower() in " ".join([
+        query = self._filter.lower()
+        for item in self.node_items.values():
+            node = item.node
+            ok = not query or query in " ".join([
                 node["name"], node.get("to", ""), rg.describe_node(node),
-                str(node.get("when") or {}), str(node.get("emits") or {})]).lower())
+                str(node.get("when") or {}), str(node.get("emits") or {})]).lower()
             item.setVisible(ok)
-            item.setOpacity(1.0 if ok else 0.12)
+        for edge, src, dst in self.edge_items:
+            edge.setVisible(not self._dirty_edges and src.isVisible() and dst.isVisible())
 
     def set_filter(self, text):
         self._filter = (text or "").strip()
@@ -256,9 +272,8 @@ class RuleScene(QGraphicsScene):
         self.nodeMoved.emit(item.node["id"], item.x(), item.y())
         self._dirty_edges = True
         # 拖动时实时挪动已有连线端点
-        for scene_item in self.items():
-            if isinstance(scene_item, EdgeItem):
-                scene_item.hide()
+        for edge, _, _ in self.edge_items:
+            edge.hide()
 
     # —— 连线交互 ——
     def mousePressEvent(self, event):
@@ -368,10 +383,11 @@ class RuleCanvas(QGraphicsView):
         self._panning = False
         self._pan_start = None
         self._scale = 1.0
+        self._min_scale = 0.35
 
     def wheelEvent(self, event):
         factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
-        self._scale = max(0.35, min(2.2, self._scale * factor))
+        self._scale = max(self._min_scale, min(2.2, self._scale * factor))
         self.setTransform(QTransform().scale(self._scale, self._scale))
 
     def mousePressEvent(self, event):
@@ -401,19 +417,19 @@ class RuleCanvas(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def fit_all(self):
-        # 只按节点算范围：EdgeItem 的包围盒为了容纳回环曲线会留很大余量，
-        # 用 scene.itemsBoundingRect() 会把画布缩得看不清字。
         rect = QRectF()
-        for item in self.scene.node_items.values():
-            rect = rect.united(item.sceneBoundingRect())
-        rect = rect.adjusted(-30, -30, 30, 30)
-        if not rect.isEmpty():
-            self.fitInView(rect, Qt.KeepAspectRatio)
-            # 窗口很小时宁可只看一部分，也别把节点缩成一团看不清的字
-            if self.transform().m11() < 0.5:
-                self.setTransform(QTransform().scale(0.5, 0.5))
-                self.centerOn(QPointF(rect.left() + 300, rect.top() + 200))
-            self._scale = self.transform().m11()
+        for item in self.scene.items():
+            if item.isVisible():
+                rect = rect.united(item.sceneBoundingRect())
+        if rect.isEmpty():
+            return
+        available = self.viewport().rect().adjusted(20, 20, -20, -20)
+        if available.isEmpty():
+            return
+        self._scale = min(1.0, available.width() / rect.width(), available.height() / rect.height())
+        self._min_scale = min(0.35, self._scale)
+        self.setTransform(QTransform().scale(self._scale, self._scale))
+        self.centerOn(rect.center())
 
     def focus_node(self, name):
         item = self.scene.focus_node(name)

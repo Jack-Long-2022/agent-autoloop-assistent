@@ -12,12 +12,13 @@ import unicodedata
 from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtGui import (QColor, QFont, QPainter, QSyntaxHighlighter, QTextCharFormat,
                            QTextCursor, QTextFormat)
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDialog, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDialog, QFileDialog, QFrame,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
-                               QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
+                               QScrollArea, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
                                QVBoxLayout, QWidget, QDateTimeEdit, QSpinBox)
-from qfluentwidgets import FluentIcon, LineEdit, Pivot, PrimaryPushButton, PushButton
+from qfluentwidgets import (FluentIcon, LineEdit, Pivot, PrimaryPushButton, PushButton,
+                            TogglePushButton)
 
 from .. import env, installer, jsonio, rule_graph as rg
 from ..palette import color as pc
@@ -448,6 +449,7 @@ class GroupTabBar(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
+        row.setAlignment(Qt.AlignLeft)
         self._buttons = []
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
@@ -458,12 +460,11 @@ class GroupTabBar(QWidget):
 
     def addItem(self, text):
         text = str(text)
-        button = PushButton(text)
-        button.setCheckable(True)
-        # 组名按实际字宽给足空间，别让「公众号文章」被裁成看不出含义的半截。
-        button.setMinimumWidth(max(56, button.fontMetrics().horizontalAdvance(text) + 20))
+        button = TogglePushButton(text)
         button.setToolTip(text)
         button.setProperty("role", "tab")
+        button.ensurePolished()
+        button.setMinimumWidth(max(56, button.sizeHint().width()))
         self._group.addButton(button)
         self.layout().addWidget(button)
         self._buttons.append(button)
@@ -524,6 +525,8 @@ class RuleEditor(QWidget):
         self.readonly = False
 
         root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(4)
         header = QHBoxLayout()
         title = QLabel("规则编排")
         title.setProperty("role", "section")
@@ -534,7 +537,7 @@ class RuleEditor(QWidget):
 
         # 第一行：模式 / 数据范围 / 组页 / 搜索 / 新建
         bar1 = QHBoxLayout()
-        bar1.setSpacing(8)
+        bar1.setSpacing(6)
         self.pivot = Pivot(self)
         for key in MODE_KEYS:
             self.pivot.addItem(key, MODE_LABELS[key])
@@ -548,10 +551,18 @@ class RuleEditor(QWidget):
         self.group_tabs = GroupTabBar()
         self.group_tabs.setToolTip("按 group 分页；点标签只看这一组，点「全部」看整张图")
         self.group_tabs.currentTextChanged.connect(self._on_page_changed)
-        bar1.addWidget(self.group_tabs, 1)
+        group_scroll = QScrollArea()
+        group_scroll.setObjectName("ruleGroupScroll")
+        group_scroll.setFrameShape(QFrame.NoFrame)
+        group_scroll.setWidgetResizable(True)
+        group_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        group_scroll.setFixedHeight(38)
+        group_scroll.setWidget(self.group_tabs)
+        bar1.addWidget(group_scroll, 1)
         self.search = LineEdit()
         self.search.setPlaceholderText("搜索规则 / Agent / 事件类型")
-        self.search.setFixedWidth(190)
+        self.search.setMinimumWidth(156)
+        self.search.setMaximumWidth(190)
         self.search.textChanged.connect(self.canvas_filter)
         bar1.addWidget(self.search)
         self.new_button = PushButton(FluentIcon.ADD, "＋ 新建")
@@ -562,6 +573,10 @@ class RuleEditor(QWidget):
             action.triggered.connect(lambda _=False, k=kind: self.new_node(k))
         self.new_button.setMenu(menu)
         bar1.addWidget(self.new_button)
+        self.adapt_canvas_button = PushButton(FluentIcon.FIT_PAGE, "适应画布")
+        self.adapt_canvas_button.setToolTip("按触发关系整理当前页并缩放至内容可见")
+        self.adapt_canvas_button.clicked.connect(self.adapt_canvas)
+        bar1.addWidget(self.adapt_canvas_button)
         # 视图开关是低频动作，收进一个下拉，把宽度让给组页标签。
         self.view_menu = QMenu(self)
         self.palette_toggle = self.view_menu.addAction("节点栏")
@@ -570,17 +585,17 @@ class RuleEditor(QWidget):
         self.inspector_toggle = self.view_menu.addAction("详情")
         self.inspector_toggle.setCheckable(True)
         self.inspector_toggle.triggered.connect(self._toggle_inspector)
-        self.view_menu.addAction("适合画布", lambda: self.fit_all())
+        self.view_menu.addAction("仅缩放", lambda: self.fit_all())
         self.view_btn = PushButton("视图 ▾")
         self.view_btn.setMenu(self.view_menu)
-        self.view_btn.setToolTip("节点栏 / 详情栏按需浮出，适合画布")
+        self.view_btn.setToolTip("节点栏 / 详情栏 / 缩放")
         bar1.addWidget(self.view_btn)
         bar1.addStretch()
         root.addLayout(bar1)
 
         # 第二行：只留高频动作；草稿 / 定义 / 历史等低频动作收进「操作 ▾」，避免一上来 21 个控件。
         bar2 = QHBoxLayout()
-        bar2.setSpacing(8)
+        bar2.setSpacing(6)
         check = PushButton(FluentIcon.SEARCH, "校验")
         check.clicked.connect(self.check)
         bar2.addWidget(check)
@@ -634,6 +649,7 @@ class RuleEditor(QWidget):
         self.stack.addWidget(self._build_source_page())
         self.import_page = RuleConfigPage(window, on_imported=self.load)
         self.stack.addWidget(self.import_page)
+        self.stack.currentChanged.connect(lambda index: self.adapt_canvas_button.setEnabled(index == 0))
 
         self.bottom_toggle = PushButton("问题 / 日志 ▾")
         self.bottom_toggle.setCheckable(True)
@@ -832,8 +848,7 @@ class RuleEditor(QWidget):
         view["edges"] = [e for e in self.graph["edges"]
                          if e["from"] in ids and e["to"] in ids]
         view["dangling"] = [d for d in self.graph["dangling"] if d["node"] in ids]
-        view["loops"] = [loop for loop in self.graph["loops"]
-                         if all(str(n) in ids for n in loop)]
+        view["loops"] = rg.find_cycles(visible, view["edges"])
         return view
 
     def _apply_view(self):
@@ -968,6 +983,29 @@ class RuleEditor(QWidget):
             self.canvas.scene.set_filter(text)
 
     def fit_all(self):
+        if self.stack.currentIndex() == 0:
+            self.canvas.fit_all()
+
+    def adapt_canvas(self):
+        scene = self.canvas.scene
+        if self.stack.currentIndex() != 0 or not any(item.isVisible() for item in scene.node_items.values()):
+            return
+        nodes = scene.graph["nodes"]
+        positions = rg.arrange_by_trigger(scene.graph, NODE_W + 128, NODE_H + 88)
+        offset_x = offset_y = 0
+        if self.current_page != "全部":
+            offset_x = min(node["x"] for node in nodes)
+            offset_y = min(node["y"] for node in nodes)
+        changed = False
+        for node in nodes:
+            x, y = positions[node["id"]]
+            x, y = x + offset_x, y + offset_y
+            if (node["x"], node["y"]) != (x, y):
+                node["x"], node["y"] = x, y
+                changed = True
+        if changed:
+            scene.rebuild_edges()
+            self.mark_dirty()
         self.canvas.fit_all()
 
     # —— 载入与同步 ——
@@ -990,9 +1028,11 @@ class RuleEditor(QWidget):
         positions = rg.load_layout(self.rules_path)
         self.graph = rg.parse_rules(data, positions)
         rg.ensure_layout(self.graph, positions)
+        self._saved_positions = rg.layout_positions(self.graph)
         self.dirty = False
         self.pending_restart = False
         self._recompute()
+        self._saved_canvas_data = copy.deepcopy(self.data)
         self._loading_source = True
         self.source_editor.setPlainText(jsonio.dump(self.data))
         self.source_editor.mark_error(None)
@@ -1476,6 +1516,15 @@ class RuleEditor(QWidget):
 
         self.window.in_background(fn, on_done=done, on_error=failed)
 
+    def _save_canvas_layout(self, positions):
+        try:
+            rg.save_layout(self.rules_path, self.graph)
+        except OSError as error:
+            self.output.setPlainText(f"画布布局保存失败：{error}")
+            return False
+        self._saved_positions = positions
+        return True
+
     def save(self, and_restart=True):
         if getattr(self, "save_as_toggle", None) is not None and self.save_as_toggle.isChecked():
             self.save_as()
@@ -1492,6 +1541,14 @@ class RuleEditor(QWidget):
             return
         data = self._collect_data()
         if data is None:
+            return
+        positions = rg.layout_positions(self.graph)
+        if positions != self._saved_positions and (data == self._saved_canvas_data or data == self.original):
+            if self._save_canvas_layout(positions):
+                self.dirty = False
+                self._update_status()
+                self.output.setPlainText("画布布局已保存。")
+                self.window.flash("画布布局已保存", 8)
             return
         issues = rg.validate(data, self._validation_graph(data), check_fs=True)
         errors = [i for i in issues if i["level"] == "error"]
@@ -1510,8 +1567,8 @@ class RuleEditor(QWidget):
             return
         if not DiffDialog(self, changes).exec():
             return
-        if self.stack.currentIndex() == 0:
-            rg.save_layout(self.rules_path, self.graph)
+        if self.stack.currentIndex() == 0 and not self._save_canvas_layout(positions):
+            return
         text = jsonio.dump(data)
         self.output.setPlainText("保存中（自动备份 → 写盘 → 引擎 check）…")
         self._guard([self.save_button, self.save_only_btn],
@@ -1562,6 +1619,7 @@ class RuleEditor(QWidget):
             self.window.flash("保存失败，已自动恢复原文件", 12)
             return
         self.original = json.loads(json.dumps(data))
+        self._saved_canvas_data = copy.deepcopy(data)
         self.dirty = False
         self.pending_restart = True
         self._update_status()

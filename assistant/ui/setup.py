@@ -2,11 +2,12 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit,
                                QTableWidgetItem, QVBoxLayout, QWidget)
-from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton, TableWidget
+from qfluentwidgets import FluentIcon, PrimaryPushButton, PushButton
 
 from .. import env, installer
 
 from .collapsible import Collapsible
+from .compact_table import CompactTable
 from .log_panel import LogPanel
 
 
@@ -18,6 +19,8 @@ class Setup(QWidget):
         self.window = window
         self.log_line.connect(lambda line: self.output.appendPlainText(line))
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(4)
         self.sections = []
 
         def make_section(title):
@@ -28,10 +31,10 @@ class Setup(QWidget):
             return section
 
         self.checks_section = make_section("本机体检")
-        self.checks = TableWidget()
+        self.checks = CompactTable()
         self.checks.setColumnCount(3)
         self.checks.setHorizontalHeaderLabels(["检查项", "状态", "说明"])
-        self.checks.setEditTriggers(TableWidget.NoEditTriggers)
+        self.checks.setEditTriggers(CompactTable.NoEditTriggers)
         self.checks.verticalHeader().setVisible(False)
         self.checks.horizontalHeader().setStretchLastSection(True)
         self.checks_section.content_layout().addWidget(self.checks)

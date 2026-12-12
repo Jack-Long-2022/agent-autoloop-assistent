@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QRectF, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 _app = QApplication.instance() or QApplication(sys.argv)
@@ -104,6 +104,60 @@ class CanvasSmoke(unittest.TestCase):
         edge_items = [i for i in self.editor.canvas.scene.items()
                       if type(i).__name__ == "EdgeItem"]
         self.assertEqual(len(edge_items), 9)
+
+    def test_adapt_canvas_fits_real_pipeline_and_saves_layout_only(self):
+        editor = self.editor
+        with open(SAMPLE, encoding="utf-8") as handle:
+            data = json.load(handle)
+        data.pop("elsewhere", None)
+        with open(self.path, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        editor.load()
+        before = rg.layout_positions(editor.graph)
+        editor.resize(980, 640)
+        editor.show()
+        self.addCleanup(editor.close)
+        _app.processEvents()
+
+        editor.adapt_canvas_button.click()
+        _app.processEvents()
+        arranged = rg.layout_positions(editor.graph)
+        self.assertNotEqual(before, arranged)
+        self.assertLess(editor.canvas.transform().m11(), 0.5)
+        scene = editor.canvas.scene
+        self.assertEqual(sum(edge.loop for edge, _, _ in scene.edge_items), 1)
+        viewport = QRectF(editor.canvas.viewport().rect())
+        transform = editor.canvas.viewportTransform()
+        for item in scene.items():
+            self.assertTrue(viewport.contains(transform.mapRect(item.sceneBoundingRect())))
+        editor.adapt_canvas_button.click()
+        self.assertEqual(arranged, rg.layout_positions(editor.graph))
+
+        with patch.object(editor_mod.installer, "save_rules_text") as save_engine, \
+             patch.object(editor, "_restart") as restart:
+            editor.save()
+            save_engine.assert_not_called()
+            restart.assert_not_called()
+        self.assertEqual(rg.load_layout(self.path), arranged)
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle), data)
+        editor.load()
+        self.assertEqual(rg.layout_positions(editor.graph), arranged)
+        self.assertFalse(editor.dirty)
+
+    def test_adapt_canvas_in_group_changes_only_that_groups_positions(self):
+        editor = self.editor
+        editor.load_sample()
+        editor.group_tabs.setCurrentText("dev-pipeline")
+        current = {node["name"] for node in editor.canvas.scene.graph["nodes"]}
+        before = rg.layout_positions(editor.graph)
+        self.assertTrue(current)
+        self.assertLess(len(current), len(before))
+        editor.adapt_canvas_button.click()
+        after = rg.layout_positions(editor.graph)
+        self.assertTrue(any(before[name] != after[name] for name in current))
+        self.assertEqual({name: before[name] for name in before.keys() - current},
+                         {name: after[name] for name in after.keys() - current})
 
     def test_focus_filter_and_palette_mime(self):
         self.editor.load_sample()

@@ -71,6 +71,33 @@ class TestEdges(unittest.TestCase):
         # ticket-done → 派工 → ticket-ready → 实施 → ticket-done 是合法回环
         self.assertTrue(self.graph["loops"])
 
+    def test_trigger_layout_keeps_branches_and_cycle_in_order(self):
+        def rule(name, incoming, outgoing):
+            return {"name": name, "when": {"source": "local", "types": incoming},
+                    "emits": {"source": "local", "types": outgoing}}
+
+        graph = rg.parse_rules({"rules": [
+            rule("retry target", ["start", "retry"], ["decision.*"]),
+            rule("start", [], ["start"]),
+            rule("approve", ["decision.approve"], ["done"]),
+            rule("reject", ["decision.reject"], ["done"]),
+            rule("notify", ["decision.approve"], []),
+            rule("finish", ["done"], ["retry"]),
+            rule("unrelated", [], []),
+        ]})
+        positions = rg.arrange_by_trigger(graph, 396, 212)
+        self.assertEqual(positions, rg.arrange_by_trigger(graph, 396, 212))
+        x = {nid: point[0] for nid, point in positions.items()}
+        self.assertLess(x["r1"], x["r0"])
+        self.assertLess(x["r0"], x["r2"])
+        self.assertEqual(x["r2"], x["r3"])
+        self.assertEqual(x["r2"], x["r4"])
+        self.assertLess(x["r2"], x["r5"])
+        self.assertEqual(len(set(positions.values())), len(graph["nodes"]))
+        self.assertGreater(positions["r6"][1], max(positions[nid][1] for nid in positions if nid != "r6"))
+        labels = {edge["to"]: edge["label"] for edge in graph["edges"] if edge["from"] == "r0"}
+        self.assertEqual(labels, {"r2": "decision.approve", "r3": "decision.reject", "r4": "decision.approve"})
+
     def test_dangling_emit(self):
         data = {"rules": [{"name": "a", "when": {"cron": "0 8 * * *"}, "to": "claude",
                            "emits": {"source": "x", "types": ["x.nobody"]}}], "elsewhere": []}
